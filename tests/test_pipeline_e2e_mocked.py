@@ -58,7 +58,7 @@ async def test_pipeline_e2e_mocked(monkeypatch):
     class MockAuditor:
         def __init__(self, *args, **kwargs):
             self.bridge = MagicMock()
-            self.bridge.last_telemetry = {"status": "SUCCESS", "model": "gemini-3.8-flash-low"}
+            self.bridge.last_telemetry = {"status": "SUCCESS", "model": "gemini-4-hydrogen-low"}
         async def audit_and_remediate(self, cv, pitch, kw, max_attempts=1):
             return cv, pitch, {"score_ats": 98, "approved": True}
 

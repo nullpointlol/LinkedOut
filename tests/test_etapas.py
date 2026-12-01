@@ -6,7 +6,7 @@ from core.bridge import AntigravityBridge, etapa, resumen_etapas
 
 def _bridge(telemetria=None):
     b = AntigravityBridge.__new__(AntigravityBridge)
-    b.model, b.effort, b.last_telemetry = "gemini-3.8-flash-high", "high", telemetria
+    b.model, b.effort, b.last_telemetry = "gemini-4-hydrogen-high", "high", telemetria
     return b
 
 
@@ -16,7 +16,7 @@ def test_stage_counts_agy_calls_model_effort_and_tokens():
         b._anotar_llamada("low")
         b._anotar_llamada("low")
     assert registro["etapa"] == "auditoria" and registro["llamadas"] == 2
-    assert registro["modelo"] == "gemini-3.8-flash-low" and registro["effort"] == "low"
+    assert registro["modelo"] == "gemini-4-hydrogen-low" and registro["effort"] == "low"
     assert registro["tokens"] == 2400 and registro["segundos"] >= 0 and registro["error"] is None
 
 

@@ -179,7 +179,7 @@ async def test_run_pipeline_task_with_heartbeat_and_milestones():
             return mock_redaccion
         mock_writer_inst.generate_cv_and_pitch.side_effect = slow_writer
         mock_writer_inst.bridge = MagicMock()
-        mock_writer_inst.bridge.last_telemetry = {"model": "gemini-3.8-flash-high", "tokens": 120}
+        mock_writer_inst.bridge.last_telemetry = {"model": "gemini-4-hydrogen-high", "tokens": 120}
         MockWriter.return_value = mock_writer_inst
 
         mock_auditor_inst = AsyncMock()
@@ -188,7 +188,7 @@ async def test_run_pipeline_task_with_heartbeat_and_milestones():
             return mock_auditoria
         mock_auditor_inst.audit_and_remediate.side_effect = slow_auditor
         mock_auditor_inst.bridge = MagicMock()
-        mock_auditor_inst.bridge.last_telemetry = {"model": "gemini-3.8-flash-high", "tokens": 150}
+        mock_auditor_inst.bridge.last_telemetry = {"model": "gemini-4-hydrogen-high", "tokens": 150}
         MockAuditor.return_value = mock_auditor_inst
 
         # Patch heartbeat interval a 0.1s durante el test

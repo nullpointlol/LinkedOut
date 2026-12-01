@@ -20,11 +20,11 @@ def test_get_model_info_uses_no_window_and_caches():
 
     mock_res = MagicMock()
     mock_res.returncode = 0
-    mock_res.stdout = "gemini-3.8-flash-high\ngpt-oss-120b-medium\n"
+    mock_res.stdout = "gemini-4-hydrogen-high\ngpt-oss-120b-medium\n"
 
     with patch("subprocess.run", return_value=mock_res) as mock_run:
         info1 = bridge.get_model_info()
-        assert "gemini-3.8-flash-high" in info1["available_models"]
+        assert "gemini-4-hydrogen-high" in info1["available_models"]
 
         if sys.platform == "win32":
             _, kwargs = mock_run.call_args

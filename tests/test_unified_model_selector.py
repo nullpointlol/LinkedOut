@@ -11,26 +11,23 @@ def client():
 
 
 def test_build_command_includes_effort_flag():
-    """_build_command debe incluir '--effort <effort>' cuando self.effort está definido."""
-    bridge = AntigravityBridge(model="gemini-3.8-flash-high", effort="high")
+    """_build_command pide el modelo con el esfuerzo en el nombre, sin --effort."""
+    bridge = AntigravityBridge(model="gemini-4-hydrogen-high", effort="high")
     cmd = bridge._build_command("test prompt", json_mode=True)
 
     assert "--model" in cmd
     model_idx = cmd.index("--model")
-    assert cmd[model_idx + 1] == "gemini-3.8-flash-high"
+    assert cmd[model_idx + 1] == "gemini-4-hydrogen-high"
 
-    assert "--effort" in cmd
-    effort_idx = cmd.index("--effort")
-    assert cmd[effort_idx + 1] == "high"
+    assert "--effort" not in cmd  # el esfuerzo va en el nombre del modelo
 
 
 def test_build_command_respects_custom_effort():
     """_build_command debe propagar un nivel de esfuerzo personalizado como 'low' o 'medium' en modelos compatibles."""
-    bridge = AntigravityBridge(model="gemini-3.8-flash-high", effort="medium")
+    bridge = AntigravityBridge(model="gemini-4-hydrogen-high", effort="medium")
     cmd = bridge._build_command("otro prompt", json_mode=False)
 
-    assert "--effort" in cmd
-    assert cmd[cmd.index("--effort") + 1] == "medium"
+    assert cmd[cmd.index("--model") + 1] == "gemini-4-hydrogen-medium" and "--effort" not in cmd
 
     # En modelos que no soportan --effort en el CLI (ej: Claude), no debe enviarse flag --effort
     bridge_claude = AntigravityBridge(model="claude-sonnet-4-6", effort="medium")
@@ -83,12 +80,12 @@ def test_api_set_model_config_updates_model_and_effort(client):
         # Actualizar a un modelo Gemini con effort compatible
         res_gemini = client.post(
             "/api/model-config",
-            json={"model": "gemini-3.8-flash-low", "effort": "low"}
+            json={"model": "gemini-4-hydrogen-low", "effort": "low"}
         )
         assert res_gemini.status_code == 200
         bridge_gemini = AntigravityBridge()
         cmd_gemini = bridge_gemini._build_command("p")
-        assert cmd_gemini[cmd_gemini.index("--effort") + 1] == "low"
+        assert cmd_gemini[cmd_gemini.index("--model") + 1] == "gemini-4-hydrogen-low" and "--effort" not in cmd_gemini
 
     finally:
         # Restaurar estado original

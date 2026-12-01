@@ -736,11 +736,11 @@ async def test_radar_analyze_uses_the_selected_model_with_medium_effort(monkeypa
     respuesta = {"puesto": "QA", "requisitos": [{"nombre": "Selenium", "tipo": "REQUISITO_EXCLUYENTE",
                                                  "estado": "BRECHA_REAL"}], "match_score": 40.0}
     monkeypatch.setattr("core.strategist.StrategistAgent.analyze_offer", fake_analyze)
-    monkeypatch.setattr(AntigravityBridge, "active_model", "gemini-3.8-flash-high")
+    monkeypatch.setattr(AntigravityBridge, "active_model", "gemini-4-hydrogen-high")
     monkeypatch.setattr(AntigravityBridge, "active_effort", "high")
     analisis = await server._radar_analyze({"id": 1, "texto": "Buscamos QA en CABA"})
     # Match y score van siempre con razonamiento Medium, sea cual sea el elegido en el portal
-    assert vistos == {"effort": "medium", "bridge_effort": "medium", "model": "gemini-3.8-flash-high",
+    assert vistos == {"effort": "medium", "bridge_effort": "medium", "model": "gemini-4-hydrogen-high",
                       "terceros": True, "texto": "Buscamos QA en CABA", "timeout": 420}
     assert analisis["match_score"] == 40.0 and "matriz_oferta" in analisis
 

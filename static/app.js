@@ -215,7 +215,7 @@ function actualizarHUDProgreso(data) {
 
   const modelNameEl = document.getElementById('hudModelName');
   if (modelNameEl) {
-    const modelo = data.model || (telemetriaData ? telemetriaData.configured_model : 'gemini-3.8-flash-high');
+    const modelo = data.model || (telemetriaData ? telemetriaData.configured_model : 'gemini-4-hydrogen-high');
     const esfuerzo = data.effort || 'high';
     modelNameEl.textContent = `${modelo} (${esfuerzo})`;
   }
@@ -1296,7 +1296,7 @@ async function remediarCVAuditoria() {
     agent_title: 'Subagente 3: Auditor Ácido',
     step: 'Regenerando CV con directivas de auditoría vía LLM...',
     detail: 'Subsanando brechas, incorporando keywords aprobadas y puliendo el documento...',
-    model: (telemetriaData && telemetriaData.configured_model) || 'gemini-3.8-flash-high',
+    model: (telemetriaData && telemetriaData.configured_model) || 'gemini-4-hydrogen-high',
     effort: 'high'
   });
 
@@ -2313,7 +2313,7 @@ function poblarDatosTelemetria() {
   if (!telemetriaData) return;
 
   const modeloNom = document.getElementById('telemetriaModeloNombre');
-  if (modeloNom) modeloNom.textContent = telemetriaData.configured_model || 'gemini-3.8-flash-high';
+  if (modeloNom) modeloNom.textContent = telemetriaData.configured_model || 'gemini-4-hydrogen-high';
 
   const effortEl = document.getElementById('telemetriaEffort');
   if (effortEl) effortEl.textContent = telemetriaData.effort || 'high';

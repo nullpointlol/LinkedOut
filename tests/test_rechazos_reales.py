@@ -205,7 +205,7 @@ async def test_registrar_hallazgos_por_etapa_cuando_termina_en_error():
     """5. Registrar hallazgos por etapa también cuando termina en ERROR."""
     pid = database.create_postulacion("Analista", "Empresa", "Oferta de prueba.")
     server._ETAPAS_PIPELINE[pid] = [
-        {"etapa": "auditoria", "segundos": 2.1, "llamadas": 1, "modelo": "gemini-3.8-flash-high", "tokens": 150}
+        {"etapa": "auditoria", "segundos": 2.1, "llamadas": 1, "modelo": "gemini-4-hydrogen-high", "tokens": 150}
     ]
 
     reporte_rechazado = {

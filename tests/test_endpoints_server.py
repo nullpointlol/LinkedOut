@@ -22,7 +22,7 @@ from core.bridge import AntigravityBridge
 from core.expander import CapabilityExpanderAgent
 from core.radar import RadarLoop
 
-MODELOS = ["gemini-3.8-flash-high", "gemini-3.8-flash-medium", "gemini-3.8-flash-low"]
+MODELOS = ["gemini-4-hydrogen-high", "gemini-4-hydrogen-medium", "gemini-4-hydrogen-low"]
 
 CV_SAM = """# SAM ORTEGA
 ANALISTA FUNCIONAL QA
@@ -421,13 +421,13 @@ def test_exportar_usa_el_cv_sembrado_y_no_escribe_la_base(entorno, monkeypatch, 
 
 def test_model_info_refleja_el_modelo_activo_y_no_escribe(entorno, monkeypatch):
     """GET /api/model-info muestra el modelo activo del bridge y la lista disponible; no toca la base."""
-    monkeypatch.setattr(AntigravityBridge, "active_model", "gemini-3.8-flash-low")
+    monkeypatch.setattr(AntigravityBridge, "active_model", "gemini-4-hydrogen-low")
     monkeypatch.setattr(AntigravityBridge, "active_effort", "low")
     antes = foto_base()
     r = entorno.client.get("/api/model-info")
     assert r.status_code == 200
     info = r.json()
-    assert info["configured_model"] == "gemini-3.8-flash-low"
+    assert info["configured_model"] == "gemini-4-hydrogen-low"
     assert info["available_models"] == MODELOS
     assert foto_base() == antes
 
@@ -445,12 +445,12 @@ def test_model_config_cambia_el_modelo_activo_y_avisa_por_sse(entorno):
     cola = asyncio.Queue()
     server.subscribers.append(cola)
     antes = foto_base()
-    r = entorno.client.post("/api/model-config", json={"model": "gemini-3.8-flash-medium", "effort": "low"})
+    r = entorno.client.post("/api/model-config", json={"model": "gemini-4-hydrogen-medium", "effort": "low"})
     assert r.status_code == 200, r.text
-    assert AntigravityBridge.active_model == "gemini-3.8-flash-medium"
+    assert AntigravityBridge.active_model == "gemini-4-hydrogen-medium"
     assert AntigravityBridge.active_effort == "low"
     mensaje = cola.get_nowait()
-    assert mensaje.startswith("event: model_changed\n") and "gemini-3.8-flash-medium" in mensaje
+    assert mensaje.startswith("event: model_changed\n") and "gemini-4-hydrogen-medium" in mensaje
     assert foto_base() == antes
 
 

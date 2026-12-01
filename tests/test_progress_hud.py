@@ -86,13 +86,13 @@ async def test_run_pipeline_task_emits_structured_hud_events():
         mock_writer_inst = AsyncMock()
         mock_writer_inst.generate_cv_and_pitch.return_value = mock_redaccion
         mock_writer_inst.bridge = MagicMock()
-        mock_writer_inst.bridge.last_telemetry = {"model": "gemini-3.8-flash-high", "tokens": 120}
+        mock_writer_inst.bridge.last_telemetry = {"model": "gemini-4-hydrogen-high", "tokens": 120}
         MockWriter.return_value = mock_writer_inst
 
         mock_auditor_inst = AsyncMock()
         mock_auditor_inst.audit_and_remediate.return_value = mock_auditoria
         mock_auditor_inst.bridge = MagicMock()
-        mock_auditor_inst.bridge.last_telemetry = {"model": "gemini-3.8-flash-high", "tokens": 150}
+        mock_auditor_inst.bridge.last_telemetry = {"model": "gemini-4-hydrogen-high", "tokens": 150}
         MockAuditor.return_value = mock_auditor_inst
 
         await server.run_pipeline_task(999)

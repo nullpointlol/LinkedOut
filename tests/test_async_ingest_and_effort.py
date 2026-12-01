@@ -28,24 +28,20 @@ def setup_test_db(tmp_path, monkeypatch):
 
 def test_bridge_build_command_overrides_effort():
     """Valida que AntigravityBridge._build_command respete el parámetro effort y mute el modelo Gemini para evitar conflictos con agy."""
-    bridge = AntigravityBridge(model="gemini-3.8-flash-high", effort="high")
+    bridge = AntigravityBridge(model="gemini-4-hydrogen-high", effort="high")
 
     # Por defecto usa self.effort ("high")
     cmd_default = bridge._build_command("Prompt de prueba")
     assert "--model" in cmd_default
     m_idx = cmd_default.index("--model")
-    assert cmd_default[m_idx + 1] == "gemini-3.8-flash-high"
-    assert "--effort" in cmd_default
-    idx = cmd_default.index("--effort")
-    assert cmd_default[idx + 1] == "high"
+    assert cmd_default[m_idx + 1] == "gemini-4-hydrogen-high"
+    assert "--effort" not in cmd_default  # el esfuerzo va en el nombre del modelo
 
-    # Con override effort="low", el modelo debe mutar a gemini-3.8-flash-low y coincidir con --effort low
+    # Con override effort="low", el modelo debe mutar a gemini-4-hydrogen-low y coincidir con --effort low
     cmd_low = bridge._build_command("Prompt de prueba", effort="low")
     m_idx_low = cmd_low.index("--model")
-    assert cmd_low[m_idx_low + 1] == "gemini-3.8-flash-low"
-    assert "--effort" in cmd_low
-    idx_low = cmd_low.index("--effort")
-    assert cmd_low[idx_low + 1] == "low"
+    assert cmd_low[m_idx_low + 1] == "gemini-4-hydrogen-low"
+    assert "--effort" not in cmd_low
 
     # Con modelo Claude que no soporta --effort, no debe incluir flag --effort
     bridge_claude = AntigravityBridge(model="claude-sonnet-4-6")
@@ -56,14 +52,14 @@ def test_bridge_build_command_overrides_effort():
 def test_bridge_resolve_model_and_effort_matrix():
     """Valida la matriz de resolución de modelos y esfuerzos para el CLI agy."""
     # Gemini con low
-    m, eff = AntigravityBridge.resolve_model_and_effort("gemini-3.8-flash-high", "low")
-    assert m == "gemini-3.8-flash-low"
-    assert eff == "low"
+    m, eff = AntigravityBridge.resolve_model_and_effort("gemini-4-hydrogen-high", "low")
+    assert m == "gemini-4-hydrogen-low"
+    assert eff is None
 
     # Gemini con medium
-    m, eff = AntigravityBridge.resolve_model_and_effort("gemini-3.8-flash-high", "medium")
-    assert m == "gemini-3.8-flash-medium"
-    assert eff == "medium"
+    m, eff = AntigravityBridge.resolve_model_and_effort("gemini-4-hydrogen-high", "medium")
+    assert m == "gemini-4-hydrogen-medium"
+    assert eff is None
 
     # Claude nunca recibe flag --effort
     m, eff = AntigravityBridge.resolve_model_and_effort("claude-sonnet-4-6", "low")
@@ -119,7 +115,7 @@ def test_scraper_cleans_linkedin_noise_and_extracts_company():
 @pytest.mark.asyncio
 async def test_bridge_run_prompt_passes_effort(monkeypatch):
     """Valida que AntigravityBridge.run_prompt pase el parámetro effort al comando subprocess."""
-    bridge = AntigravityBridge(model="gemini-3.8-flash-high", effort="high")
+    bridge = AntigravityBridge(model="gemini-4-hydrogen-high", effort="high")
     captured_cmd = []
 
     async def fake_create_subprocess_exec(*cmd, **kwargs):
@@ -135,9 +131,8 @@ async def test_bridge_run_prompt_passes_effort(monkeypatch):
 
     await bridge.run_prompt("Prompt", effort="low")
 
-    assert "--effort" in captured_cmd
-    idx = captured_cmd.index("--effort")
-    assert captured_cmd[idx + 1] == "low"
+    assert captured_cmd[captured_cmd.index("--model") + 1] == "gemini-4-hydrogen-low"
+    assert "--effort" not in captured_cmd
 
 
 def test_api_crear_oferta_url_immediate_response(monkeypatch):

@@ -1,4 +1,4 @@
-"""Pruebas TDD para la selección real de Gemini 3.8 Flash High, telemetría y extracción exhaustiva de etiquetas."""
+"""Pruebas TDD para la selección real de Gemini 4 Hydrogen High, telemetría y extracción exhaustiva de etiquetas."""
 import pytest
 from unittest.mock import AsyncMock, patch, MagicMock
 from fastapi.testclient import TestClient
@@ -40,9 +40,9 @@ Beneficios y Compensaciones:
 
 def test_bridge_defaults_to_gemini_38_flash_high():
     bridge = AntigravityBridge()
-    assert bridge.model == "gemini-3.8-flash-high"
+    assert bridge.model == "gemini-4-hydrogen-high"
     assert bridge.effort == "high"
-    assert DEFAULT_MODEL == "gemini-3.8-flash-high"
+    assert DEFAULT_MODEL == "gemini-4-hydrogen-high"
 
 
 def test_bridge_builds_command_with_model_and_skip_permissions():
@@ -50,7 +50,7 @@ def test_bridge_builds_command_with_model_and_skip_permissions():
     cmd = bridge._build_command("Hola mundo", json_mode=True)
 
     assert "--model" in cmd
-    assert "gemini-3.8-flash-high" in cmd
+    assert "gemini-4-hydrogen-high" in cmd
     assert "--dangerously-skip-permissions" in cmd
     assert "--output-format" in cmd
     assert "json" in cmd
@@ -78,7 +78,7 @@ def test_bridge_records_telemetry_on_execution():
 
         assert res == {"resultado": "ok"}
         assert bridge.last_telemetry is not None
-        assert bridge.last_telemetry["model"] == "gemini-3.8-flash-high"
+        assert bridge.last_telemetry["model"] == "gemini-4-hydrogen-high"
         assert bridge.last_telemetry["thinking_tokens"] == 350
         assert bridge.last_telemetry["total_tokens"] == 1600
         assert bridge.last_telemetry["duration_seconds"] == 6.5
@@ -90,15 +90,15 @@ def test_bridge_get_model_info_returns_structure():
     info = bridge.get_model_info()
 
     assert "configured_model" in info
-    assert info["configured_model"] == "gemini-3.8-flash-high"
-    assert info["display_name"] == "Gemini 3.8 Flash (High)"
+    assert info["configured_model"] == "gemini-4-hydrogen-high"
+    assert info["display_name"] == "Gemini 4 Hydrogen (High)"
     assert info["effort"] == "high"
     assert "cli_available" in info
     assert "available_models" in info
     assert isinstance(info["available_models"], list)
-    # Si la CLI está instalada, debe listar gemini-3.8-flash-high
+    # Si la CLI está instalada, debe listar gemini-4-hydrogen-high
     if info["cli_available"]:
-        assert "gemini-3.8-flash-high" in info["available_models"]
+        assert "gemini-4-hydrogen-high" in info["available_models"]
 
 
 def test_api_model_info_endpoint():
@@ -106,7 +106,7 @@ def test_api_model_info_endpoint():
     res = client.get("/api/model-info")
     assert res.status_code == 200
     data = res.json()
-    assert data["configured_model"] == "gemini-3.8-flash-high"
+    assert data["configured_model"] == "gemini-4-hydrogen-high"
     assert data["effort"] == "high"
     assert "available_models" in data
     assert "last_telemetry" in data

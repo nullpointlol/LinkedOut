@@ -23,7 +23,7 @@ from typing import Dict, Any, Optional, Union, List, Tuple
 from .paths import variable_entorno
 from .prioridades import CARRIL_AGY, carril_agy
 
-DEFAULT_MODEL = "gemini-3.8-flash-high"
+DEFAULT_MODEL = "gemini-4-hydrogen-high"
 
 logger = logging.getLogger(__name__)
 
@@ -335,6 +335,7 @@ INTERVALO_RENOVACION_S = 60  # primera falla de sesión: el CLI suele terminar d
 INTERVALO_SIN_SESION_S = float("inf")  # segunda seguida: la sesión venció; solo «Reintentar ahora»
 SONDEO_ESPERA_S = 5.0             # las demás llamadas miran cada tanto si ya volvió
 MAX_ERROR_LOG_CHARS = 1000
+_RE_SUFIJO_ESFUERZO = re.compile(r"-(?:low|medium|high|xhigh)$", re.IGNORECASE)
 _ESTADOS_OK = ("SUCCESS", "OK", "COMPLETED", "")
 # "Resets in 100h18m14s": cuándo dice AGY que se renueva la cuota de esta cuenta
 _RE_RENUEVA = re.compile(r"resets? in\s+(?:(\d+)\s*d)?\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?",
@@ -664,12 +665,10 @@ class AntigravityBridge:
         if raw_name and raw_name.strip():
             return raw_name.strip()
         m = model_id.lower()
-        if m == "gemini-3.8-flash-high":
-            return "Gemini 3.8 Flash (High)"
-        if m == "gemini-3.8-flash-medium":
-            return "Gemini 3.8 Flash (Medium)"
-        if m == "gemini-3.8-flash-low":
-            return "Gemini 3.8 Flash (Low)"
+        esfuerzo = _RE_SUFIJO_ESFUERZO.search(m)
+        if esfuerzo and m.startswith("gemini"):
+            familia = m[:esfuerzo.start()].replace("-", " ").title()
+            return f"{familia} ({esfuerzo.group(0)[1:].title()})"
         if "claude-sonnet" in m:
             return "Claude Sonnet 4.6 (Thinking)"
         if "claude-opus" in m:
@@ -705,21 +704,14 @@ class AntigravityBridge:
     def resolve_model_and_effort(
         cls, base_model: str, requested_effort: Optional[str] = None
     ) -> Tuple[str, Optional[str]]:
-        """Resuelve el modelo compatible y el flag de esfuerzo para el CLI agy evitando conflictos.
-
-        Reglas del CLI agy:
-        - Si el modelo es gemini-3.8-flash-*, agy rechaza un --effort que no coincida con el sufijo.
-          Por tanto, al pedir un esfuerzo específico se muta el nombre del modelo (ej: gemini-3.8-flash-low)
-          y se pasa el flag coincidente --effort low.
-        - Para modelos que no soportan flag --effort (como claude-* o gpt-oss-*), nunca se envía --effort.
-        """
+        """Modelo y flag de esfuerzo para el CLI: en Gemini el esfuerzo va en el nombre y sin --effort."""
         m = (base_model or DEFAULT_MODEL).strip()
         eff = (requested_effort or cls._infer_effort(m)).lower()
 
-        # Familia Gemini 3.8 Flash
-        if "gemini-3.8-flash" in m.lower():
-            resolved_model = f"gemini-3.8-flash-{eff}"
-            return resolved_model, eff
+        # Modelos con el esfuerzo en el nombre (gemini-4-hydrogen-high): el CLI rechaza además --effort
+        familia = _RE_SUFIJO_ESFUERZO.sub("", m)
+        if familia != m and m.lower().startswith("gemini"):
+            return f"{familia}-{eff}", None
 
         # Modelos que no soportan --effort en el CLI agy
         if any(no_effort in m.lower() for no_effort in ("claude", "opus", "sonnet")):
@@ -837,9 +829,9 @@ class AntigravityBridge:
 
         if not available_models:
             fallback_specs = [
-                ("gemini-3.8-flash-high", "Gemini 3.8 Flash (High)", "high"),
-                ("gemini-3.8-flash-medium", "Gemini 3.8 Flash (Medium)", "medium"),
-                ("gemini-3.8-flash-low", "Gemini 3.8 Flash (Low)", "low"),
+                ("gemini-4-hydrogen-high", "Gemini 4 Hydrogen (High)", "high"),
+                ("gemini-4-hydrogen-medium", "Gemini 4 Hydrogen (Medium)", "medium"),
+                ("gemini-4-hydrogen-low", "Gemini 4 Hydrogen (Low)", "low"),
                 ("claude-sonnet-4-6", "Claude Sonnet 4.6 (Thinking)", "high"),
                 ("claude-opus-4-6-thinking", "Claude Opus 4.6 (Thinking)", "high"),
                 ("gpt-oss-120b-medium", "GPT-OSS 120B (Medium)", "medium"),
