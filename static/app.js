@@ -1993,6 +1993,36 @@ function setMobileTab(tab) {
 }
 
 // Modal Nueva Oferta
+// ------------------------------------------------------------------ links externos con el navegador predeterminado
+
+function esLaPC() {
+  return ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+}
+
+/** En la PC el link lo abre Windows con el navegador predeterminado (el portal corre en Edge); en el celular, una pestaña. */
+async function abrirExterno(url) {
+  if (esLaPC()) {
+    try {
+      const r = await fetch('/api/radar/abrir-externo', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }),
+      });
+      if (r.ok) return;
+    } catch (_) { /* sin servidor: pestaña nueva */ }
+  }
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+window.abrirExterno = abrirExterno;
+
+document.addEventListener('click', (e) => {
+  const enlace = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+  if (!enlace || !esLaPC() || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  let destino;
+  try { destino = new URL(enlace.href, location.href); } catch (_) { return; }
+  if (!/^https?:$/.test(destino.protocol) || destino.origin === location.origin) return;
+  e.preventDefault();
+  abrirExterno(destino.href);
+});
+
 // ------------------------------------------------------------------ buscar en todas las ofertas
 
 const ESTADOS_BUSQUEDA = {

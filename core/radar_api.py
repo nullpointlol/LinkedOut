@@ -103,6 +103,21 @@ _CABECERAS_CLOUDFLARE = ("cf-connecting-ip", "cf-ray")
 ESTADO_HOSTS_DE_TEST = "radar_hosts_de_test"
 
 
+class AbrirExternoIn(BaseModel):
+    url: str = Field(max_length=4000)
+
+
+def abrir_en_navegador(url: str) -> None:
+    """El navegador predeterminado del sistema (en Windows, el que eligió el usuario)."""
+    import sys
+    if sys.platform == "win32":
+        import os
+        os.startfile(url)  # noqa: S606 — solo http/https, validado antes
+    else:
+        import webbrowser
+        webbrowser.open(url)
+
+
 # Vista Portales: `fuente=portales` lista las ofertas de todos los portales juntas
 FUENTE_PORTALES = "portales"
 
@@ -1061,6 +1076,17 @@ def build_radar_router(get_radar: Callable[[], Any]) -> APIRouter:
             raise HTTPException(status_code=503, detail="La PC no está conectada a una red local.")
         url = f"http://{ip}:{request.url.port or 80}/api/radar/emparejar?clave={acceso_remoto.clave()}"
         return {"url": url, "qr_svg": acceso_remoto.qr_svg(url)}
+
+    @router.post("/abrir-externo")
+    def radar_abrir_externo(request: Request, payload: AbrirExternoIn):
+        """Abre un link web con el navegador predeterminado de la PC (el portal corre en Edge; el usuario usa otro)."""
+        _solo_pc(request)
+        url = payload.url.strip()
+        partes = urlsplit(url)
+        if partes.scheme not in ("http", "https") or not partes.netloc or any(c.isspace() for c in url):
+            raise HTTPException(status_code=400, detail="Solo se abren links web (http o https).")
+        abrir_en_navegador(url)
+        return {"ok": True}
 
     @router.get("/acceso-celular")
     def radar_acceso_celular(request: Request):
