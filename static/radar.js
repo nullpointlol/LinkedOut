@@ -3697,14 +3697,14 @@
   function abrirDestino() {
     const p = S.detalle;
     if (!p) return;
-    // La ventana se abre en el mismo gesto del clic (Safari bloquea popups tras un await) con el texto
+    // En el celular la ventana se abre en el mismo gesto del clic (Safari bloquea popups tras un await) con el texto
     // que muestra el formulario; recién después se guardan en segundo plano las ediciones pendientes.
     const url = urlDestino(p, ($('radarEmailBody') || {}).value || '');
     if (!url) {
       mostrarMensaje('Este post no tiene un destino seguro para abrir.', 'error');
       return;
     }
-    window.open(url, '_blank', 'noopener,noreferrer');
+    (window.abrirExterno || ((u) => window.open(u, '_blank', 'noopener,noreferrer')))(url);
     sincronizarFormulario();
     flushEdicion().catch(() => {});
   }
