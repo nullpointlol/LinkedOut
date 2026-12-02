@@ -47,3 +47,12 @@
 .nueva-cuerpo { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4) var(--sp-4); }
 .nueva-links { font-family: var(--font-mono); font-size: var(--fs-13); }
 .dialogo *, .dialogo *::before, .dialogo *::after { box-sizing: border-box; }
+
+/* Buscar ofertas */
+.buscar-estado { margin: var(--esp-2, 8px) 0; }
+.buscar-resultados { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow-y: auto; }
+.buscar-item { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; padding: 8px 10px;
+  background: none; border: 0; border-radius: 8px; color: inherit; cursor: pointer; min-height: 44px; }
+.buscar-item:hover, .buscar-item:focus-visible { background: var(--superficie-2, rgba(127, 127, 127, 0.12)); }
+.buscar-titulo { font-weight: 600; }
+.buscar-detalle { font-size: 0.875em; }

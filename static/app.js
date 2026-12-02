@@ -1993,6 +1993,72 @@ function setMobileTab(tab) {
 }
 
 // Modal Nueva Oferta
+// ------------------------------------------------------------------ buscar en todas las ofertas
+
+const ESTADOS_BUSQUEDA = {
+  NUEVO: 'Pendiente', OFERTA: 'Pendiente', ANALIZANDO: 'Analizando', ANALIZADA: 'Analizada', GENERANDO: 'Generando',
+  LISTO: 'Lista', ENVIANDO: 'Enviando', ENVIADO: 'Enviada', ERROR: 'Error', IGNORADA: 'Ignorada', DESCARTADO: 'Descartada',
+};
+let turnoBusqueda = 0;
+let esperaBusqueda = null;
+
+function abrirBusqueda() {
+  document.getElementById('modalBuscar').classList.remove('hidden');
+  const input = document.getElementById('inputBuscarTodas');
+  if (input && typeof input.focus === 'function') { input.focus(); input.select(); }
+}
+
+function cerrarBusqueda() {
+  document.getElementById('modalBuscar').classList.add('hidden');
+}
+
+function buscarOfertas(texto) {
+  clearTimeout(esperaBusqueda);
+  esperaBusqueda = setTimeout(() => ejecutarBusqueda(texto), 300);
+}
+
+async function ejecutarBusqueda(texto) {
+  const turno = ++turnoBusqueda;
+  const lista = document.getElementById('buscarResultados');
+  const estado = document.getElementById('buscarEstado');
+  const q = (texto || '').trim();
+  lista.replaceChildren();
+  if (!q) { estado.textContent = ''; return; }
+  estado.textContent = 'Buscando…';
+  let datos = [];
+  try {
+    const r = await fetch(`/api/radar/buscar?q=${encodeURIComponent(q)}`);
+    datos = r.ok ? await r.json() : [];
+  } catch (_) {
+    datos = [];
+  }
+  if (turno !== turnoBusqueda) return;
+  estado.textContent = datos.length ? `${datos.length} oferta${datos.length === 1 ? '' : 's'}` : 'No hay ofertas con esas palabras.';
+  for (const oferta of datos) {
+    const item = document.createElement('li');
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.className = 'buscar-item';
+    const titulo = document.createElement('span');
+    titulo.className = 'buscar-titulo linea-corta';
+    titulo.textContent = oferta.puesto || 'Sin puesto';
+    const detalle = document.createElement('span');
+    detalle.className = 'buscar-detalle muted linea-corta';
+    const afinidad = oferta.afinidad != null ? ` · ${Math.round(oferta.afinidad)} %` : '';
+    detalle.textContent = `${oferta.empresa || 'Sin empresa'} · ${ESTADOS_BUSQUEDA[oferta.estado] || oferta.estado}${afinidad}`;
+    boton.append(titulo, detalle);
+    boton.addEventListener('click', () => abrirResultado(oferta));
+    item.append(boton);
+    lista.append(item);
+  }
+}
+
+async function abrirResultado(oferta) {
+  cerrarBusqueda();
+  cambiarVista(oferta.vista || 'radar');
+  if (window.Radar && typeof window.Radar.abrirOferta === 'function') await window.Radar.abrirOferta(oferta.id);
+}
+
 function abrirModalNueva() {
   document.getElementById('modalNueva').classList.remove('hidden');
   setModalTab('manual');
