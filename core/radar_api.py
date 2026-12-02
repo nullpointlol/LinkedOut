@@ -1102,6 +1102,15 @@ def build_radar_router(get_radar: Callable[[], Any]) -> APIRouter:
 
     # ---------------------------------------------------------- posts
 
+    @router.get("/buscar")
+    def radar_buscar(q: str = Query(default="", max_length=200)) -> List[Dict[str, Any]]:
+        """Ofertas de cualquier estado que tienen todas las palabras de `q`, con la vista que las muestra."""
+        def vista(fuente: Any) -> str:
+            if fuente == radar_store.FUENTE_MANUAL:
+                return "manual"
+            return "portales" if fuente in radar_store.FUENTES_PORTALES else "radar"
+        return [{**r, "vista": vista(r["fuente"])} for r in radar_store.buscar_posts(q)]
+
     @router.get("/posts")
     def radar_list_posts(
         request: Request,

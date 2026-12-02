@@ -114,6 +114,9 @@
         </div>
       </div>
       <!-- Recarga la lista, el historial y el estado de la vista actual (recargarListas en app.js) -->
+      <button type="button" id="btnBuscarOfertas" class="btn btn-ghost btn-icon" onclick="abrirBusqueda()" title="Buscar ofertas" aria-label="Buscar ofertas">
+        <svg class="ico" aria-hidden="true"><use href="/static/iconos.svg#search"></use></svg>
+      </button>
       <button type="button" id="btnRecargarListas" class="btn btn-ghost btn-icon" onclick="recargarListas()" title="Recargar listas" aria-label="Recargar listas">
         <svg class="ico" aria-hidden="true"><use href="/static/iconos.svg#refresh-cw"></use></svg>
       </button>
@@ -871,6 +874,21 @@
       </div>
     </div>
   </section>
+
+  <!-- Buscar en todas las ofertas, de cualquier estado (abrirBusqueda en app.js) -->
+  <div id="modalBuscar" class="hidden fondo-dialogo centrado" role="dialog" aria-modal="true" aria-labelledby="modalBuscarTitulo">
+    <div class="dialogo dialogo-chico">
+      <div class="dialogo-cab dialogo-cab-fila">
+        <h3 id="modalBuscarTitulo" class="dialogo-titulo">Buscar ofertas</h3>
+        <button type="button" onclick="cerrarBusqueda()" class="btn btn-ghost btn-icon" title="Cerrar" aria-label="Cerrar">
+          <svg class="ico" aria-hidden="true"><use href="/static/iconos.svg#x"></use></svg>
+        </button>
+      </div>
+      <input type="search" id="inputBuscarTodas" class="input" placeholder="Puesto, empresa, mail, texto…" autocomplete="off" oninput="buscarOfertas(this.value)" aria-label="Palabras a buscar" />
+      <p id="buscarEstado" class="muted buscar-estado" aria-live="polite"></p>
+      <ul id="buscarResultados" class="buscar-resultados"></ul>
+    </div>
+  </div>
 
   <!-- Diálogo «Nueva oferta» (E4b): se abre y se cierra con la clase hidden (app.js) -->
   <div id="modalNueva" class="hidden fondo-dialogo centrado" role="dialog" aria-modal="true" aria-labelledby="modalNuevaTitulo">

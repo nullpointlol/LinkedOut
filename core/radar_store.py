@@ -1735,3 +1735,64 @@ def urns_vistos(db_path: Optional[Path] = None) -> Set[str]:
         return {r[0] for r in conn.execute("SELECT urn FROM linkedin_vistos")}
     finally:
         conn.close()
+
+
+# ------------------------------------------------------------------ búsqueda en todas las ofertas
+
+MAX_RESULTADOS_BUSQUEDA = 50
+_CAMPOS_BUSQUEDA = ("texto", "texto_pagina", "autor", "cargo_autor", "emails", "links", "email_to",
+                    "email_subject", "email_body", "post_url", "url", "json_extract(triage, '$.puesto')",
+                    "json_extract(triage, '$.empresa')", "json_extract(analisis, '$.puesto')",
+                    "json_extract(analisis, '$.empresa')")
+
+
+def _plano(texto: Any) -> str:
+    """Minúsculas y sin tildes, para comparar palabras."""
+    sin = unicodedata.normalize("NFKD", str(texto or "")).encode("ascii", "ignore").decode("ascii")
+    return sin.lower()
+
+
+def _patron_like(palabra: str) -> str:
+    """Las vocales pasan a «_» para que el LIKE de SQLite encuentre también las versiones con tilde."""
+    escapada = palabra.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+    return "%" + re.sub(r"[aeiou]", "_", escapada) + "%"
+
+
+def buscar_posts(consulta: str, db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
+    """Ofertas de cualquier estado con todas las palabras de `consulta` en sus campos de texto, las más nuevas primero."""
+    palabras = [p for p in _plano(consulta).split() if p]
+    if not palabras:
+        return []
+    junto = " || ' ' || ".join(f"COALESCE({c}, '')" for c in _CAMPOS_BUSQUEDA)
+    filtro = " AND ".join(f"({junto}) LIKE ? ESCAPE '!'" for _ in palabras)
+    conn = _connect(db_path)
+    try:
+        filas = conn.execute(
+            f"SELECT id, estado, fuente, created_at, analisis, triage, autor, cargo_autor, {junto} AS todo "
+            f"FROM linkedin_posts WHERE {filtro} ORDER BY id DESC LIMIT ?",
+            [*(_patron_like(p) for p in palabras), MAX_RESULTADOS_BUSQUEDA * 10]).fetchall()
+    finally:
+        conn.close()
+    resultados = []
+    for fila in filas:
+        if not all(p in _plano(fila["todo"]) for p in palabras):
+            continue
+        analisis, triage = _json_dict(fila["analisis"]), _json_dict(fila["triage"])
+        puesto = analisis.get("puesto") or triage.get("puesto") or fila["cargo_autor"] or ""
+        empresa = analisis.get("empresa") or triage.get("empresa") or fila["autor"] or ""
+        cabecera = _plano(" ".join(str(x or "") for x in (puesto, empresa, fila["autor"], fila["cargo_autor"])))
+        resultados.append({
+            "id": fila["id"], "estado": fila["estado"], "fuente": fila["fuente"], "created_at": fila["created_at"],
+            "puesto": puesto, "empresa": empresa, "afinidad": analisis.get("match_score"),
+            "_titulo": all(p in cabecera for p in palabras)})
+    # Primero lo que coincide en puesto, empresa o reclutador; después lo que solo lo nombra en el texto
+    resultados.sort(key=lambda r: (not r["_titulo"], -r["id"]))
+    return [{k: v for k, v in r.items() if k != "_titulo"} for r in resultados[:MAX_RESULTADOS_BUSQUEDA]]
+
+
+def _json_dict(texto: Any) -> Dict[str, Any]:
+    try:
+        valor = json.loads(texto or "{}")
+    except (TypeError, ValueError):
+        return {}
+    return valor if isinstance(valor, dict) else {}

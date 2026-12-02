@@ -4617,7 +4617,14 @@
     return abrirPost(post.id);
   }
 
+  /** Abre cualquier oferta por id, esté o no en la lista cargada (la búsqueda trae todos los estados). */
+  async function abrirOferta(postId) {
+    const id = Number(postId);
+    if (id) await seleccionar(id);
+  }
+
   window.Radar = {
+    abrirOferta,
     init,
     abrirPost,
     abrirPostDePostulacion,
