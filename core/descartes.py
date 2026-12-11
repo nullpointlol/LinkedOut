@@ -20,7 +20,8 @@ from core.paths import DATA_DIR
 
 logger = logging.getLogger(__name__)
 RESTRICCIONES_FILE = DATA_DIR / "candidato" / "restricciones.json"
-_PERMISOS = ("viajes_frecuentes_o_interior", "reubicacion", "rubro_o_funcion_exigida_sin_experiencia")
+_PERMISOS = ("viajes_frecuentes_o_interior", "reubicacion", "rubro_o_funcion_exigida_sin_experiencia",
+             "ingles_avanzado_exigido")
 
 
 def _normalizar(texto):
@@ -95,6 +96,17 @@ _DESEABLE = re.compile(
     r"\b(?:deseabl\w*|valorabl\w*|preferent\w*|opcional\w*|se valora\w*|valorar\w*|un plus|plus|suma|"
     r"no excluyente|ideal\w*|nice to have|advantage\w*|preferred|not required)\b"
 )
+_INGLES = re.compile(r"\b(?:ingles|english)\b")
+_NIVEL_AVANZADO = re.compile(r"\b(?:avanzad\w*|advanced|fluid\w*|fluen\w*|bilingu\w*|c1|c2|nativ\w*|native)\b")
+
+
+def ingles_avanzado(texto: str) -> bool:
+    """Si el texto exige inglés fluido o avanzado (no como deseable)."""
+    normalizado = _normalizar(texto or "")
+    return bool(_INGLES.search(normalizado) and _NIVEL_AVANZADO.search(normalizado)
+                and not _NO_EXIGIDO.search(normalizado))
+
+
 _VIAJES = re.compile(r"\b(?:viaj(?:ar|es?|ando)|trasladarse al interior)\b")
 _REUBICACION = re.compile(r"\b(?:reubic\w*|mud(?:arse|anza)|radicarse)\b")
 MAX_LOCALIDADES = 200
@@ -282,6 +294,14 @@ def motivos_descarte(analisis: dict, restricciones: dict) -> list[dict]:
                 if (req["nombre"], "UBICACION") not in vistos:
                     vistos.add((req["nombre"], "UBICACION"))
                     motivos.append({"requisito": req["nombre"], "categoria": "UBICACION", "texto": cita})
+                continue
+        if (restricciones.get("ingles_avanzado_exigido") is False and req.get("eliminatorio_usuario") is not False
+                and req.get("tipo") == "REQUISITO_EXCLUYENTE" and isinstance(req.get("nombre"), str)):
+            cita = req.get("texto") if isinstance(req.get("texto"), str) else req["nombre"]
+            if ingles_avanzado(f"{req['nombre']}. {cita}"):
+                if (req["nombre"], "IDIOMA") not in vistos:
+                    vistos.add((req["nombre"], "IDIOMA"))
+                    motivos.append({"requisito": req["nombre"], "categoria": "IDIOMA", "texto": cita})
                 continue
         if req.get("estado") != "BRECHA_REAL":
             continue
