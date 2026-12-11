@@ -21,7 +21,7 @@ def origen(tmp_path):
     d = tmp_path / "datos-reales-simulados"
     (d / "candidato").mkdir(parents=True)
     (d / "candidato" / "busquedas.json").write_text(json.dumps({"busquedas": []}), encoding="utf-8")
-    for perfil in ("linkedin_profile", "linkedin_profile_2", "desktop_profile", "backups"):
+    for perfil in ("linkedin_profile", "linkedin_profile_2", "desktop_profile", "portales_navegador", "backups"):
         (d / perfil).mkdir()
         (d / perfil / "Cookies").write_text("secreto", encoding="utf-8")
     (d / ".env").write_text("GMAIL_APP_PASSWORD=no-copiar", encoding="utf-8")
@@ -49,7 +49,7 @@ def test_copia_sin_sesiones_de_linkedin_ni_secretos(origen, tmp_path):
     dev_datos.copiar_datos(origen, destino)
     nombres = {p.name for p in destino.rglob("*")}
     assert not [n for n in nombres if n.startswith("linkedin_profile")]
-    assert "desktop_profile" not in nombres and "backups" not in nombres
+    assert "desktop_profile" not in nombres and "portales_navegador" not in nombres and "backups" not in nombres
     assert ".env" not in nombres and "acceso_celular.key" not in nombres
     assert (destino / "candidato" / "busquedas.json").is_file()
     copia = sqlite3.connect(destino / "postulaciones.db")

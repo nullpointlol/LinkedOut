@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 # Lo que nunca va al dev
-EXCLUIDOS = ("linkedin_profile*", "desktop_profile", "backups", ".env", "*.env", "acceso_celular.key",
+EXCLUIDOS = ("linkedin_profile*", "desktop_profile", "portales_navegador", "backups", ".env", "*.env", "acceso_celular.key",
              "*.db-wal", "*.db-shm", "*.db-journal")
 CLAVES_COPIADAS = ("GMAIL_ADDRESS", "GMAIL_APP_PASSWORD", "JOOBLE_API_KEY")
 _RE_MAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
