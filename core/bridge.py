@@ -671,6 +671,8 @@ class AntigravityBridge:
     def _infer_effort(cls, model_name: str) -> str:
         """Infiere el esfuerzo de razonamiento adecuado a partir del nombre del modelo."""
         m = model_name.lower()
+        if es_claude_code(m):
+            return "medium"  # Claude: el pensamiento es lo que más cuota gasta
         if "low" in m:
             return "low"
         if "medium" in m:

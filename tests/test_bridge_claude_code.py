@@ -73,3 +73,7 @@ async def test_el_esfuerzo_llega_al_cli(monkeypatch):
     _fingir(monkeypatch, _salida('{"v": "si"}'), capturado)
     await AntigravityBridge(model="claude-sonnet-5-5", effort="low")._ejecutar_prompt("Pedido")
     assert capturado["cmd"][capturado["cmd"].index("--effort") + 1] == "low"
+
+
+def test_claude_sin_esfuerzo_pedido_va_en_medio():
+    assert AntigravityBridge(model="claude-sonnet-5-5").effort == "medium"
