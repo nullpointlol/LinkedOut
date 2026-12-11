@@ -724,7 +724,7 @@ async def test_radar_pipeline_reuses_the_radar_analysis_and_skips_the_strategist
 
 
 @pytest.mark.asyncio
-async def test_radar_analyze_uses_the_selected_model_with_medium_effort(monkeypatch):
+async def test_radar_analyze_uses_the_selected_model_with_low_effort(monkeypatch):
     from core.bridge import AntigravityBridge
     vistos = {}
 
@@ -739,8 +739,8 @@ async def test_radar_analyze_uses_the_selected_model_with_medium_effort(monkeypa
     monkeypatch.setattr(AntigravityBridge, "active_model", "gemini-4-hydrogen-high")
     monkeypatch.setattr(AntigravityBridge, "active_effort", "high")
     analisis = await server._radar_analyze({"id": 1, "texto": "Buscamos QA en CABA"})
-    # Match y score van siempre con razonamiento Medium, sea cual sea el elegido en el portal
-    assert vistos == {"effort": "medium", "bridge_effort": "medium", "model": "gemini-4-hydrogen-high",
+    # Match y score van siempre con razonamiento Low, sea cual sea el elegido en el portal
+    assert vistos == {"effort": "low", "bridge_effort": "low", "model": "gemini-4-hydrogen-high",
                       "terceros": True, "texto": "Buscamos QA en CABA", "timeout": 420}
     assert analisis["match_score"] == 40.0 and "matriz_oferta" in analisis
 

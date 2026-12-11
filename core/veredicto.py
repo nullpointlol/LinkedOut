@@ -1,0 +1,96 @@
+"""Veredicto en lote: sí, quizás o no por oferta, sin análisis requisito por requisito."""
+import json
+import unicodedata
+from typing import Any, Dict, List, Optional
+
+from core.bridge import AntigravityBridge, radar_agy_cwd
+from core.descartes import cargar_restricciones
+from core.prompts_evaluacion import REGLA_DATOS_DE_TERCEROS, delimitar_datos_de_terceros
+
+MAX_LOTE = 15
+EFFORT_VEREDICTO = "low"
+TIMEOUT_VEREDICTO_S = 300
+MAX_CHARS_OFERTA = 1800
+VEREDICTOS = ("si", "quizas", "no")
+BLOQUEOS = ("UBICACION", "IDIOMA", "MODALIDAD", "OTRO")
+
+
+class VeredictoError(RuntimeError):
+    pass
+
+
+def armar_prompt(posts: List[Dict[str, Any]], experiencia: str, restricciones: Dict[str, Any]) -> str:
+    ofertas = "\n".join(
+        f'<oferta id="{int(p["id"])}">\n{delimitar_datos_de_terceros((p.get("texto") or "")[:MAX_CHARS_OFERTA], "post")}\n</oferta>'
+        for p in posts)
+    return f"""Filtrás ofertas laborales para un candidato. Decidí, para cada oferta, si le conviene postularse.
+
+EXPERIENCIA REAL DEL CANDIDATO:
+\"\"\"
+{experiencia}
+\"\"\"
+
+RESTRICCIONES DEL CANDIDATO (lo que excluye; false = no acepta):
+{json.dumps(restricciones, ensure_ascii=False)}
+
+Criterio:
+- "si": el puesto encaja con su experiencia real o con habilidades transferibles claras; un reclutador lo llamaría.
+- "quizas": encaja en parte (seniority, rubro o una herramienta clave dudosa).
+- "no": otro oficio o rubro, seniority muy distinto, o choca con una restricción.
+- "bloqueo": si choca con una restricción, su categoría ({", ".join(BLOQUEOS)}); si no, null.
+{REGLA_DATOS_DE_TERCEROS.format(tag="post")}
+Respondé SOLO un JSON: {{"r": [{{"id": <id>, "v": "si"|"quizas"|"no", "bloqueo": null|"...", "motivo": "<máx 12 palabras>"}}]}}
+
+OFERTAS:
+{ofertas}"""
+
+
+async def veredicto_lote(posts: List[Dict[str, Any]], experiencia: str,
+                         bridge: Optional[AntigravityBridge] = None) -> Dict[int, Dict[str, Any]]:
+    """{id: {"v", "bloqueo", "motivo"}} para hasta MAX_LOTE posts en una llamada. VeredictoError si falta alguno."""
+    if len(posts) > MAX_LOTE:
+        raise ValueError(f"El lote admite como máximo {MAX_LOTE} posts")
+    if not posts:
+        return {}
+    bridge = bridge or AntigravityBridge(effort=EFFORT_VEREDICTO)
+    prompt = armar_prompt(posts, experiencia, cargar_restricciones())
+    try:
+        with radar_agy_cwd() as cwd:
+            respuesta = await bridge.run_prompt(prompt, json_mode=True, timeout_seconds=TIMEOUT_VEREDICTO_S,
+                                                effort=EFFORT_VEREDICTO, cwd=cwd)
+    except Exception as e:
+        raise VeredictoError(f"Falló la llamada al modelo: {e}") from e
+    filas = respuesta.get("r") if isinstance(respuesta, dict) else respuesta
+    if not isinstance(filas, list):
+        raise VeredictoError("La respuesta no trae la lista de veredictos")
+    ids = {int(p["id"]) for p in posts}
+    resultado: Dict[int, Dict[str, Any]] = {}
+    for fila in filas:
+        try:
+            pid = int(fila["id"])
+            v = unicodedata.normalize("NFKD", str(fila["v"]).strip().lower()).encode("ascii", "ignore").decode()
+        except (TypeError, KeyError, ValueError):
+            continue
+        if pid in ids and v in VEREDICTOS:
+            bloqueo = str(fila.get("bloqueo") or "").strip().upper() or None
+            resultado.setdefault(pid, {"v": v, "bloqueo": bloqueo if bloqueo in BLOQUEOS else None,
+                                       "motivo": str(fila.get("motivo") or "").strip()[:200]})
+    faltan = sorted(ids - set(resultado))
+    if faltan:
+        raise VeredictoError(f"Sin veredicto para los posts {faltan}")
+    return resultado
+
+
+def analisis_de_veredicto(veredicto: Dict[str, Any], triage: Dict[str, Any]) -> Dict[str, Any]:
+    """Análisis parcial: el pipeline de CV hace el análisis completo si se elige la oferta."""
+    analisis: Dict[str, Any] = {"solo_veredicto": True, "veredicto": veredicto["v"], "motivo_veredicto": veredicto["motivo"],
+                                "puesto": (triage or {}).get("puesto") or "", "empresa": (triage or {}).get("empresa") or ""}
+    if veredicto["v"] == "no":
+        motivo = veredicto["motivo"] or "No encaja con tu perfil"
+        analisis["no_apto"] = {"motivos": [{"requisito": motivo, "categoria": veredicto["bloqueo"] or "AFINIDAD",
+                                            "texto": motivo}], "desde": "ANALIZADA"}
+    return analisis
+
+
+def es_solo_veredicto(analisis: Any) -> bool:
+    return isinstance(analisis, dict) and bool(analisis.get("solo_veredicto"))

@@ -38,7 +38,8 @@ from core.text_normalization import normalizar_guiones, transformar_fragmentos
 from core.docx_generator import compile_markdown_to_docx, generate_cv_filename
 from core.pdf_generator import compile_markdown_to_pdf, generate_cv_pdf_filename, puesto_del_cv
 from core.scraper import OfertaInexistente, scrape_job_url, filter_job_boilerplate
-from core.bridge import etapa, resumen_etapas, AntigravityBridge
+from core.bridge import etapa, resumen_etapas, AntigravityBridge, MODELOS_CLAUDE_CODE
+from core.veredicto import es_solo_veredicto, veredicto_lote
 from core.expander import CapabilityExpanderAgent
 from core.aprendizajes import (
     aplicar_aprendizajes_a_analisis, aplicar_aprendizajes_a_requisitos, obtener_aprendizajes, registrar_aprendizaje,
@@ -1876,6 +1877,7 @@ async def api_set_model_config(payload: ModelConfigIn):
         "claude-sonnet-4-6",
         "claude-opus-4-6-thinking",
         "gpt-oss-120b-medium",
+        *MODELOS_CLAUDE_CODE,
     ])
 
     if requested not in valid_options:
@@ -2153,7 +2155,7 @@ def _buscar_postulacion_radar(post: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 MAX_LINKS_ANALISIS = 2
 # Con razonamiento High el Estratega tarda 140-170 s por oferta: el timeout por defecto (180 s) la cortaba
 TIMEOUT_ANALISIS_S = 420
-EFFORT_ANALISIS = "medium"
+EFFORT_ANALISIS = "low"
 MAX_CHARS_POR_LINK = 2500
 _AVISO_LINK_EXTERNO = "not on LinkedIn"
 _RE_URL_EXTERNA = re.compile(r"https://(?![\w.-]*linkedin\.com)(?!lnkd\.in)[^\s\"'<>]+")
@@ -2231,6 +2233,12 @@ async def _radar_preparar_analisis(post: Dict[str, Any]) -> Dict[str, Any]:
         preparado.setdefault("oferta_cerrada", False)
     preparado["texto"] = texto
     return preparado
+
+
+async def _radar_veredicto(posts: List[Dict[str, Any]]) -> Dict[int, Dict[str, Any]]:
+    """Sí, quizás o no para un lote de ofertas preparadas, en una llamada."""
+    with etapa("veredicto"):
+        return await veredicto_lote(posts, StrategistAgent().load_candidate_experience())
 
 
 async def _radar_analyze(post: Dict[str, Any]) -> Dict[str, Any]:
@@ -2314,8 +2322,8 @@ async def _radar_pipeline(post: Dict[str, Any]) -> int:
     token_finalizacion = _finalizacion_radar.set(ejecucion)
     token_post = _radar_post_pipeline.set(post["id"])
     try:
-        # Un análisis válido puede no detectar requisitos; eso no habilita repetirlo.
-        if analisis:
+        # Un análisis válido puede no detectar requisitos; eso no habilita repetirlo. El veredicto solo no alcanza.
+        if analisis and not es_solo_veredicto(analisis):
             update_postulacion(
                 pid,
                 dolores_empresa=analisis.get("dolores_empresa", []),
@@ -2769,6 +2777,7 @@ def _build_radar_loop() -> RadarLoop:
         broadcast=broadcast_event,
         generation_workers=GENERACIONES_EN_PARALELO,
         prepare_fn=_radar_preparar_analisis,
+        veredicto_fn=_radar_veredicto,
     )
 
 

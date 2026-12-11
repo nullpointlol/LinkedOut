@@ -38,11 +38,8 @@ Beneficios y Compensaciones:
 • Tres semanas de vacaciones y bono anual.
 """
 
-def test_bridge_defaults_to_gemini_38_flash_high():
-    bridge = AntigravityBridge()
-    assert bridge.model == "gemini-4-hydrogen-high"
-    assert bridge.effort == "high"
-    assert DEFAULT_MODEL == "gemini-4-hydrogen-high"
+def test_el_modelo_por_defecto_es_sonnet():
+    assert DEFAULT_MODEL == "claude-sonnet-5-5"
 
 
 def test_bridge_builds_command_with_model_and_skip_permissions():

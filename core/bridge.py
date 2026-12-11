@@ -23,7 +23,18 @@ from typing import Dict, Any, Optional, Union, List, Tuple
 from .paths import variable_entorno
 from .prioridades import CARRIL_AGY, carril_agy
 
-DEFAULT_MODEL = "gemini-4-hydrogen-high"
+DEFAULT_MODEL = "claude-sonnet-5-5"
+# Modelos que corren con el CLI de Claude Code (cuota del plan de Claude), sin herramientas ni configuración del usuario
+MODELOS_CLAUDE_CODE = {"claude-haiku-5-5": "Claude Haiku 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5"}
+SISTEMA_CLAUDE_CODE = "Seguí el pedido al pie de la letra y respondé solo lo que pide, en el formato que pide."
+DEFAULT_CLAUDE_PATHS = [Path(os.path.expanduser(r"~\.local\bin\claude.exe")), Path(os.path.expanduser("~/.local/bin/claude"))]
+
+
+ESFUERZOS_CLAUDE = ("low", "medium", "high", "xhigh", "max")
+
+
+def es_claude_code(modelo: Optional[str]) -> bool:
+    return (modelo or "").strip() in MODELOS_CLAUDE_CODE
 
 logger = logging.getLogger(__name__)
 
@@ -317,7 +328,8 @@ _RE_CUOTA = re.compile(
     re.IGNORECASE)
 _RE_SATURACION = re.compile(r"\b503\b|service unavailable|overloaded|no capacity available", re.IGNORECASE)
 # Sesión de AGY vencida: cada llamada abre la ventana de Google, así que se espera al usuario
-_RE_SIN_SESION = re.compile(r"authentication failed|not authenticated|login required", re.IGNORECASE)
+_RE_SIN_SESION = re.compile(r"authentication failed|not authenticated|login required|not logged in|please run /login|"
+                            r"invalid api key|oauth token has expired", re.IGNORECASE)
 # Corte del servicio (red o configuración de AGY): se espera igual que sin cuota, nunca va a error
 _RE_SIN_SERVICIO = re.compile(
     r"invalid model selection|no such host|dial tcp|"
@@ -582,6 +594,12 @@ def extract_json_payload(raw_text: str) -> Dict[str, Any]:
         return {}
 
     text = raw_text.strip()
+    try:
+        cc = json.loads(text)
+        if isinstance(cc, dict) and cc.get("type") == "result" and isinstance(cc.get("result"), str):
+            return extract_json_payload(cc["result"]) if cc["result"].strip() else {}
+    except json.JSONDecodeError:
+        pass
 
     # Si es el wrapper de agy {"conversation_id": "...", "status": "...", "response": "..."}
     try:
@@ -634,7 +652,7 @@ class AntigravityBridge:
     """Interfase de conexión directa al CLI local de Antigravity (agy)."""
 
     active_model: str = DEFAULT_MODEL
-    active_effort: str = "high"
+    active_effort: str = "medium"
     _cached_available_models: Optional[List[str]] = None
     _cached_models_details: Optional[List[Dict[str, str]]] = None
 
@@ -664,6 +682,8 @@ class AntigravityBridge:
         """Formatea el nombre legible para humanos a partir del CLI o del ID."""
         if raw_name and raw_name.strip():
             return raw_name.strip()
+        if es_claude_code(model_id):
+            return MODELOS_CLAUDE_CODE[model_id.strip()]
         m = model_id.lower()
         esfuerzo = _RE_SUFIJO_ESFUERZO.search(m)
         if esfuerzo and m.startswith("gemini"):
@@ -683,6 +703,13 @@ class AntigravityBridge:
         self.effort = effort or self._infer_effort(model_name)
         AntigravityBridge.active_model = model_name
         AntigravityBridge.active_effort = self.effort
+
+    @staticmethod
+    def _ruta_claude() -> Optional[Path]:
+        encontrado = shutil.which("claude") or shutil.which("claude.exe")
+        if encontrado:
+            return Path(encontrado)
+        return next((c for c in DEFAULT_CLAUDE_PATHS if c.exists()), None)
 
     def _resolve_binary(self, custom_path: Optional[Union[str, Path]] = None) -> Optional[Path]:
         if custom_path:
@@ -707,6 +734,8 @@ class AntigravityBridge:
         """Modelo y flag de esfuerzo para el CLI: en Gemini el esfuerzo va en el nombre y sin --effort."""
         m = (base_model or DEFAULT_MODEL).strip()
         eff = (requested_effort or cls._infer_effort(m)).lower()
+        if es_claude_code(m):
+            return m, (eff if eff in ESFUERZOS_CLAUDE else None)
 
         # Modelos con el esfuerzo en el nombre (gemini-4-hydrogen-high): el CLI rechaza además --effort
         familia = _RE_SUFIJO_ESFUERZO.sub("", m)
@@ -729,6 +758,12 @@ class AntigravityBridge:
         """Construye los argumentos para agy.exe garantizando el modelo, bypass de permisos y omisión de slash commands."""
         chosen_effort = effort if effort is not None else self.effort
         resolved_model, flag_effort = self.resolve_model_and_effort(self.model, chosen_effort)
+        if es_claude_code(self.model):
+            # El pedido va siempre por stdin; sin herramientas, MCP, CLAUDE.md ni sesiones guardadas
+            return [str(self._ruta_claude()), "-p", "--safe-mode", "--model", resolved_model,
+                    *(["--effort", flag_effort] if flag_effort else []),
+                    "--output-format", "json", "--tools", "", "--strict-mcp-config", "--setting-sources", "",
+                    "--disable-slash-commands", "--no-session-persistence", "--system-prompt", SISTEMA_CLAUDE_CODE]
         cmd = [
             str(self.agy_path),
             "--model",
@@ -762,7 +797,20 @@ class AntigravityBridge:
         """Extrae y registra métricas verificables de uso y tiempo de agy.exe."""
         try:
             outer = json.loads(stdout.strip())
-            if isinstance(outer, dict) and ("conversation_id" in outer or "duration_seconds" in outer):
+            if isinstance(outer, dict) and outer.get("type") == "result" and "session_id" in outer:
+                usage = outer.get("usage") or {}
+                entrada = sum(int(usage.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens",
+                                                                "cache_read_input_tokens"))
+                salida = int(usage.get("output_tokens") or 0)
+                self.last_telemetry = {
+                    "model": self.model, "effort": effort or self.effort, "conversation_id": outer.get("session_id"),
+                    "duration_seconds": round(float(outer.get("duration_ms") or 0) / 1000, 2),
+                    "status": "ERROR" if outer.get("is_error") else "SUCCESS",
+                    "input_tokens": entrada, "output_tokens": salida,
+                    "thinking_tokens": int((usage.get("output_tokens_details") or {}).get("thinking_tokens") or 0),
+                    "total_tokens": entrada + salida, "timestamp": datetime.now(timezone.utc).isoformat(),
+                }
+            elif isinstance(outer, dict) and ("conversation_id" in outer or "duration_seconds" in outer):
                 usage = outer.get("usage", {})
                 chosen_effort = effort or self.effort
                 resolved_model, _ = self.resolve_model_and_effort(self.model, chosen_effort)
@@ -842,6 +890,11 @@ class AntigravityBridge:
                 for spec in fallback_specs
             ]
 
+        for m_id, nombre in MODELOS_CLAUDE_CODE.items():
+            if m_id not in available_models:
+                available_models.append(m_id)
+                models_details.append({"id": m_id, "display_name": nombre, "effort": "high"})
+
         display_name = self._format_display_name(self.model)
 
         return {
@@ -854,6 +907,24 @@ class AntigravityBridge:
             "models_details": models_details,
             "last_telemetry": self.last_telemetry,
         }
+
+    def _salida_claude(self, stdout: str, json_mode: bool, effort: Optional[str] = None) -> str:
+        """La salida de `claude -p --output-format json`, como la daría agy (el wrapper con `response`)."""
+        self._record_telemetry(stdout, effort=effort)
+        try:
+            outer = json.loads(stdout.strip())
+        except ValueError:
+            return stdout
+        if not isinstance(outer, dict) or outer.get("type") != "result":
+            return stdout
+        texto = str(outer.get("result") or "")
+        if outer.get("is_error"):
+            return json.dumps({"status": "ERROR", "error": texto or str(outer.get("subtype") or "error")},
+                              ensure_ascii=False)
+        if not json_mode:
+            return texto
+        return json.dumps({"status": "SUCCESS", "duration_seconds": (self.last_telemetry or {}).get("duration_seconds"),
+                           "response": texto}, ensure_ascii=False)
 
     async def run_prompt(
         self,
@@ -921,14 +992,18 @@ class AntigravityBridge:
         encuentra el repo ni los datos del candidato al alcance de las herramientas de agy.
         Sin `cwd` (flujo manual) se hereda el del servidor, como siempre.
         """
-        if not self.agy_path or not self.agy_path.exists():
+        claude = es_claude_code(self.model)
+        if claude and not self._ruta_claude():
+            raise FileNotFoundError("No se encontró el CLI de Claude Code ('claude'). Instalalo e iniciá sesión.")
+        if not claude and (not self.agy_path or not self.agy_path.exists()):
             raise FileNotFoundError(
                 f"No se encontró el ejecutable de Antigravity CLI ('agy.exe'). "
                 f"Verifique la instalación en {DEFAULT_AGY_PATHS[0]} o en el PATH del sistema."
             )
 
-        por_stdin = len(prompt) > LARGO_MAX_PEDIDO_EN_LINEA
+        por_stdin = claude or len(prompt) > LARGO_MAX_PEDIDO_EN_LINEA
         cmd = self._build_command(prompt, json_mode=json_mode, effort=effort, por_stdin=por_stdin)
+        entrada = prompt.encode("utf-8") if claude else mensaje_stdin(prompt)
 
         process = None
         try:
@@ -951,16 +1026,19 @@ class AntigravityBridge:
             )
 
             stdout_bytes, stderr_bytes = await asyncio.wait_for(
-                process.communicate(mensaje_stdin(prompt)) if por_stdin else process.communicate(),
+                process.communicate(entrada) if por_stdin else process.communicate(),
                 timeout=timeout_seconds
             )
 
             stdout = stdout_bytes.decode("utf-8", errors="replace")
-            if por_stdin:
+            if claude:
+                stdout = self._salida_claude(stdout, json_mode, effort)
+            elif por_stdin:
                 stdout = resultado_stream(stdout, json_mode)
             stderr = stderr_bytes.decode("utf-8", errors="replace")
 
-            self._record_telemetry(stdout, effort=effort)
+            if not claude:
+                self._record_telemetry(stdout, effort=effort)
             error_agy = texto_de_error(stdout, stderr, process.returncode, json_mode)
             if error_agy:
                 _registrar_error_agy(error_agy)

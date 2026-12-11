@@ -5,10 +5,8 @@ from core.bridge import AntigravityBridge, DEFAULT_MODEL
 from server import app
 
 
-def test_bridge_default_is_gemini_38_flash_high():
-    bridge = AntigravityBridge()
-    assert bridge.model == "gemini-4-hydrogen-high"
-    assert DEFAULT_MODEL == "gemini-4-hydrogen-high"
+def test_el_puente_sin_modelo_usa_el_activo():
+    assert AntigravityBridge().model == AntigravityBridge.active_model
 
 
 def test_bridge_build_command_includes_disable_slash_commands():

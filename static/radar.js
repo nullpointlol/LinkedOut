@@ -2103,6 +2103,8 @@
       if (a.empresa) out.empresa = a.empresa;
       if (a.match_score !== undefined && a.match_score !== null) out.match_score = a.match_score;
       out.oferta_cerrada = !!a.oferta_cerrada;
+      out.veredicto = a.solo_veredicto ? (a.veredicto || '') : '';
+      out.motivo_veredicto = a.solo_veredicto ? (a.motivo_veredicto || '') : '';
     }
     // El detalle (trae la postulación) solo lleva `auditoria_ok` si la auditoría no aprobó: sin el campo, aprobó
     // (pisa el «Revisar» que haya quedado de la lista tras corregir)
@@ -2316,6 +2318,7 @@
       <div class="oferta-sub">${escapeHtml(linea2)}</div>
       <div data-score class="oferta-meta">
         ${badgeMatch(p.match_score, Boolean(afinidad && afinidad.mayormenteAprendido))}
+        ${p.veredicto === 'quizas' ? `<span class="chip chip-warn" title="${escapeHtml(p.motivo_veredicto || 'Encaja en parte')}: se analiza entera si generás el CV">Quizás</span>` : ''}
         ${p.oferta_cerrada ? '<span class="chip chip-danger" title="La página de la oferta dice que ya no acepta postulaciones">cerrada</span>' : ''}
         ${badgeAlcance(p)}
         <span class="oferta-canal" title="${escapeHtml(nombreCanal(p.canal))}">${escapeHtml(iconoCanal(p.canal))}</span>

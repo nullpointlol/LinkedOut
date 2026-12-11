@@ -22,7 +22,7 @@ from core.bridge import AntigravityBridge
 from core.expander import CapabilityExpanderAgent
 from core.radar import RadarLoop
 
-MODELOS = ["gemini-4-hydrogen-high", "gemini-4-hydrogen-medium", "gemini-4-hydrogen-low"]
+MODELOS = ["gemini-4-hydrogen-high", "gemini-4-hydrogen-medium", "gemini-4-hydrogen-low", "claude-haiku-5-5", "claude-sonnet-5-5"]
 
 CV_SAM = """# SAM ORTEGA
 ANALISTA FUNCIONAL QA

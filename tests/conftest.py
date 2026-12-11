@@ -203,6 +203,13 @@ def _desactivar_presupuesto_en_tests_heredados(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _agy_por_defecto_en_tests_heredados(monkeypatch):
+    """Los tests del puente suponen agy; los de Claude Code eligen su modelo."""
+    from core.bridge import AntigravityBridge
+    monkeypatch.setattr(AntigravityBridge, "active_model", "gemini-4-hydrogen-high")
+
+
+@pytest.fixture(autouse=True)
 def _sin_edge_en_tests(request, monkeypatch):
     """Ningún test abre el Edge de Portales: el respaldo de lectura falla como un sitio sin acceso."""
     if request.module.__name__.endswith("test_navegador_portales"):

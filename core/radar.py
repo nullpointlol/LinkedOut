@@ -80,6 +80,7 @@ from core.prioridades import (
     aviso_util, captura_suficiente, carril_agy, clave_analisis, elegible_automatico, grupo_rol, prioridad_rol,
     puesto_util, tiene_email, texto_capturado,
 )
+from core.veredicto import MAX_LOTE as LOTE_VEREDICTO, analisis_de_veredicto
 from core.triage import ALCANCE_DESCONOCIDO, ALCANCE_EXTERIOR, MAX_LOTE, _senal_argentina, prefiltro_exterior
 from core.paths import DATA_DIR, MARCA_SESION, sesion_marcada
 
@@ -193,6 +194,12 @@ MAX_INTENTOS_TRIAGE = 3
 MAX_INTENTOS_ANALISIS = 3
 # Trabajos de procesamiento a la vez (1 a la vez según spec orquestacion-prioridades)
 CONCURRENCIA_PROCESO = 1
+
+def _va_al_analisis_completo(post: Dict[str, Any]) -> bool:
+    """Lo priorizado, lo cargado a mano y el veredicto «si» se analizan enteros; el resto espera su veredicto."""
+    triage = post.get("triage") if isinstance(post.get("triage"), dict) else {}
+    return bool(post.get("prioridad")) or post.get("fuente") == radar_store.FUENTE_MANUAL or triage.get("veredicto") == "si"
+
 
 async def escribir_post_con_espera(post_id: int, **cambios: Any) -> bool:
     """`update_post` que espera (sin frenar el loop) si la base está bloqueada por otra escritura, hasta
@@ -354,6 +361,7 @@ class RadarLoop:
         prepare_fn: Optional[Callable[[Dict[str, Any]], Awaitable[Dict[str, Any]]]] = None,
         perfil_secundario: Optional[Path] = None,
         portales_fn: Optional[Callable[[str, str, ReglaPortal], Awaitable[List[Dict[str, Any]]]]] = None,
+        veredicto_fn: Optional[Callable[[List[Dict[str, Any]]], Awaitable[Dict[int, Dict[str, Any]]]]] = None,
     ):
         if type(generation_workers) is not int or generation_workers not in (1, 2):
             raise ValueError("generation_workers debe ser 1 o 2")
@@ -387,6 +395,8 @@ class RadarLoop:
         self._generation_workers = generation_workers
         self._image_reader_fn = image_reader_fn if image_reader_fn is not None else leer_imagenes
         self._prepare_fn = prepare_fn
+        # Veredicto en lote antes del análisis completo; sin él, cada oferta se analiza entera
+        self._veredicto_fn = veredicto_fn
         # Portales: la consulta a un portal (core/portales.buscar); en los tests, respuestas grabadas
         self._portales_fn = portales_fn if portales_fn is not None else portales.buscar
         self._lecturas_fallidas: Set[int] = set()
@@ -1649,6 +1659,8 @@ class RadarLoop:
         with carril_agy("analisis"):
             if tipo == "clasificar":
                 await self._clasificar(posts)
+            elif tipo == "veredicto":
+                await self._dar_veredicto(posts)
             else:
                 await self._analizar(posts[0])
 
@@ -1696,7 +1708,13 @@ class RadarLoop:
                 return "clasificar", lote
 
             pendientes = sorted((p for p in ofertas if nivel(p) == n), key=clave_analisis)
-            if pendientes:
+            if self._veredicto_fn is not None:
+                completos = [p for p in pendientes if _va_al_analisis_completo(p)]
+                if completos:
+                    return "analizar", completos[:1]
+                if pendientes:
+                    return "veredicto", pendientes[:LOTE_VEREDICTO]
+            elif pendientes:
                 return "analizar", pendientes[:1]
         return None
 
@@ -1862,6 +1880,63 @@ class RadarLoop:
                 radar_store.bump_counter("match")
             self._proc_event.set()
         await self._emitir_post(post_id)
+
+    async def _dar_veredicto(self, lote: List[Dict[str, Any]]) -> None:
+        """Una llamada por lote: «si» pasa al análisis completo; «quizas» queda analizada sin CV; «no», ignorada."""
+        preparados = []
+        for post in lote:
+            if not self._sigue_en(post["id"], "OFERTA"):
+                continue
+            preparado = await self._preparar_lectura(post)
+            if self._prepare_fn is not None:
+                preparado = await self._prepare_fn(preparado)
+            if not aviso_util(preparado):
+                radar_store.update_post(post["id"], estado="ERROR", prioridad=0,
+                                        error="Captura incompleta: falta texto suficiente o un puesto detectado")
+                await self._emitir_post(post["id"])
+                continue
+            preparados.append(preparado)
+        if not preparados:
+            return
+        try:
+            veredictos = await self._veredicto_fn(preparados)
+        except Exception as e:
+            logger.warning(f"[Radar] Falló el veredicto de un lote de {len(preparados)}: {e}")
+            _ticket("veredicto_fallido", f"Falló el veredicto de {len(preparados)} ofertas: {e}", excepcion=e,
+                    datos={"post_ids": [p["id"] for p in preparados]})
+            for post in preparados:
+                intentos = int(post.get("intentos") or 0) + 1
+                if intentos >= MAX_INTENTOS_ANALISIS:  # sin veredicto, el análisis completo de siempre
+                    triage = dict(post.get("triage") or {}, veredicto="si", motivo_veredicto="sin veredicto")
+                    radar_store.update_post(post["id"], triage=triage, intentos=0, error=None)
+                else:
+                    radar_store.update_post(post["id"], intentos=intentos, error=f"Falló el veredicto: {e}")
+            return
+        restricciones = descartes.cargar_restricciones()
+        for post in preparados:
+            post_id, veredicto = post["id"], veredictos[post["id"]]
+            actual = radar_store.get_post(post_id)
+            if actual is None or actual["estado"] != "OFERTA":
+                continue
+            triage = dict(actual.get("triage") or {}, veredicto=veredicto["v"], motivo_veredicto=veredicto["motivo"])
+            if veredicto["v"] == "si":
+                radar_store.update_post(post_id, triage=triage, intentos=0, error=None)
+                self._proc_event.set()
+                continue
+            analisis = analisis_de_veredicto(veredicto, triage)
+            descartes.aplicar_condicion_ubicacion(analisis, post.get("texto") or "", restricciones, manual=False,
+                                                  contacto_local=_senal_argentina(post))
+            estado = "IGNORADA" if (analisis.get("no_apto") or {}).get("motivos") and not actual.get("aprobado_at") else "ANALIZADA"
+            if estado == "IGNORADA":
+                analisis["no_apto"]["desde"] = "ANALIZADA"
+            try:
+                await escribir_post_con_espera(post_id, triage=triage, analisis=analisis, estado=estado, prioridad=0,
+                                               intentos=0, error=None)
+            except sqlite3.OperationalError as e:
+                logger.warning(f"[Radar] No se guardó el veredicto del post {post_id}: {e}")
+                continue
+            await self._emitir_post(post_id)
+        await self._emitir_estado()
 
     async def _analizar(self, post: Dict[str, Any]) -> None:
         """`OFERTA` → `ANALIZANDO` → `ANALIZADA` con el análisis del Estratega. Un fallo vuelve a
