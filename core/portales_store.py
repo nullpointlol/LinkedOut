@@ -213,13 +213,14 @@ def manana(momento: Optional[datetime] = None) -> datetime:
 
 def pausar(portal: str, motivo: str = MOTIVO_PAUSA_MANUAL, hasta: Optional[datetime] = None,
            db_path: Optional[Path] = None) -> None:
-    """Pausa el radar del portal; con `hasta`, se reanuda solo a esa hora."""
+    """Pausa el radar del portal; con `hasta`, se reanuda solo a esa hora. Una pausa con hora nunca
+    reemplaza una pausa sin hora (la del panel)."""
     conn = radar_store._connect(db_path)
     try:
         with conn:
             conn.execute("INSERT INTO portales_pausa (portal, motivo, desde, hasta) VALUES (?, ?, ?, ?) "
                          "ON CONFLICT(portal) DO UPDATE SET motivo = excluded.motivo, desde = excluded.desde, "
-                         "hasta = excluded.hasta",
+                         "hasta = excluded.hasta WHERE portales_pausa.hasta IS NOT NULL OR excluded.hasta IS NULL",
                          (portal, motivo, ahora_iso(), ahora_iso(hasta) if hasta else None))
     finally:
         conn.close()

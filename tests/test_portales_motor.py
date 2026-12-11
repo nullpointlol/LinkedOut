@@ -471,3 +471,13 @@ def test_la_pausa_vence_sola_y_la_manual_no():
     assert set(portales_store.pausados()) == {"indeed"}
     momento = datetime(2026, 11, 21, 23, 50).astimezone()
     assert portales_store.manana(momento) == datetime(2026, 11, 22).astimezone()
+
+
+def test_un_captcha_no_reemplaza_la_pausa_del_panel():
+    portales_store.pausar("jooble")
+    portales_store.pausar("jooble", portales_store.MOTIVO_PAUSA_VERIFICACION, hasta=portales_store.manana())
+    pausa = portales_store.pausados()["jooble"]
+    assert pausa["motivo"] == portales_store.MOTIVO_PAUSA_MANUAL and pausa["hasta"] is None
+    portales_store.pausar("indeed", portales_store.MOTIVO_PAUSA_VERIFICACION, hasta=portales_store.manana())
+    portales_store.pausar("indeed")
+    assert portales_store.pausados()["indeed"]["hasta"] is None
