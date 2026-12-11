@@ -43,6 +43,8 @@
         ['modo', 'Modo: todas o busquedas', 'text'],
         ['listados', 'Listados que recorre con «todas» (uno por renglón; puede quedar vacío)', 'lista'],
         ['leer_pagina_aviso', 'Lee el aviso completo de su página', 'checkbox'],
+        // Sin la marca, la oferta no genera CV ni mail sola: el portal usa el CV de tu cuenta
+        ['generar_cv', 'Genera CV y mail para cada oferta', 'checkbox'],
         ['plazo_consulta_s', 'Espera de la respuesta (segundos)', 'number'],
         ['min_descripcion_completa', 'Caracteres desde los que un aviso está completo', 'number'],
     ];
@@ -792,7 +794,7 @@
                 const rotulo = `${NOMBRE_PORTAL[portal]}: ${texto}`;
                 const destino = clave === 'ubicacion' && filaUbicacion ? filaUbicacion : fila;
                 const input = tipo === 'lista' ? campoLista(t, destino, rotulo, regla[clave], 4)
-                    : campo(t, destino, rotulo, tipo, regla[clave]);
+                    : campo(t, destino, rotulo, tipo, clave === 'generar_cv' ? regla[clave] !== false : regla[clave]);
                 if (tipo === 'number') { input.min = '1'; input.step = '1'; }
                 campos.push({portal, clave, titulo: rotulo, input, tipo});
             }

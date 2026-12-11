@@ -75,6 +75,8 @@ class ReglaPortal:
     pais: str = ""
     sitemap: str = ""
     plazo_pagina_s: int = 0
+    # false: el portal usa el CV de la cuenta; la oferta no genera CV ni mail solos
+    generar_cv: bool = True
 
 
 @dataclass(frozen=True)
@@ -93,7 +95,9 @@ def errores_de_portal(portal: str, regla: Any) -> List[str]:
     campos = (*_COMUNES, *PROPIOS.get(portal, ()))
     if not isinstance(regla, dict):
         return [f"{nombre}: tiene que ser un objeto con {', '.join(campos)}."]
-    errores: List[str] = [f"{nombre}: campo desconocido «{c}»." for c in regla if c not in campos]
+    errores: List[str] = [f"{nombre}: campo desconocido «{c}»." for c in regla if c not in (*campos, "generar_cv")]
+    if "generar_cv" in regla and not isinstance(regla["generar_cv"], bool):
+        errores.append(f"{nombre}: «generar_cv» tiene que ser true o false.")
     for clave in ("activo", "leer_pagina_aviso"):
         if clave not in regla:
             errores.append(f"{nombre}: falta «{clave}».")
@@ -194,6 +198,7 @@ def leer_reglas_portales() -> Tuple[Dict[str, ReglaPortal], Dict[str, str]]:
             plazo_consulta_s=r["plazo_consulta_s"], min_descripcion_completa=r["min_descripcion_completa"],
             url=str(r.get("url") or "").strip(), url_busqueda=str(r.get("url_busqueda") or "").strip(), pais=str(r.get("pais") or "").strip(),
             sitemap=str(r.get("sitemap") or "").strip(), plazo_pagina_s=int(r.get("plazo_pagina_s") or 0),
+            generar_cv=r.get("generar_cv", True),
         )
     return validas, invalidas
 
@@ -206,3 +211,20 @@ def leer_duplicados() -> Optional[ReglaDuplicados]:
     if dato is None or errores_de_duplicados(dato):
         return None
     return ReglaDuplicados(umbral_titulo=dato["umbral_titulo"], dias=dato["dias"])
+
+
+_SIN_CV: Dict[str, Any] = {"marca": None, "portales": frozenset()}
+
+
+def portales_sin_cv() -> frozenset:
+    """Los portales con «generar_cv»: false (se relee solo si el archivo cambió)."""
+    ruta = core.paths.DATA_DIR / "candidato" / ARCHIVO
+    try:
+        estado = ruta.stat()
+        marca = (str(ruta), estado.st_mtime_ns, estado.st_size)
+    except OSError:
+        return frozenset()
+    if _SIN_CV["marca"] != marca:
+        validas, _ = leer_reglas_portales()
+        _SIN_CV.update(marca=marca, portales=frozenset(p for p, r in validas.items() if not r.generar_cv))
+    return _SIN_CV["portales"]

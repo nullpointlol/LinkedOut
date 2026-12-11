@@ -332,6 +332,9 @@ def elegible_automatico(post: dict, umbral: Optional[float] = None) -> bool:
     """Encolado automático: supera el umbral, abierta, captura válida, sin mensaje previo."""
     if not supera_umbral(post, umbral):
         return False
+    from core.reglas_portales import portales_sin_cv  # diferido, como radar_store
+    if post.get("fuente") in portales_sin_cv():
+        return False
     analisis = post["analisis"]
     if bool(analisis.get("oferta_cerrada")):
         return False
