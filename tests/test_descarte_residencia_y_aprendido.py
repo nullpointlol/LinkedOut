@@ -97,3 +97,16 @@ def test_lo_que_no_es_el_rubro_o_ya_se_tiene_no_se_marca(aprendido, nombre, esta
     reqs = [_req(nombre, estado)]
     aprendizajes.aplicar_aprendizajes_a_requisitos(reqs)
     assert "eliminatorio_usuario" not in reqs[0]
+
+
+@pytest.mark.parametrize("req", [
+    _req("Servicios legales corporativos", tipo="REQUISITO_DESEABLE"),
+    _req("Servicios legales", tipo="REQUISITO_EXCLUYENTE") | {"texto": "Se valorará experiencia en servicios legales"},
+])
+def test_un_descarte_aprendido_no_descarta_lo_deseable(aprendido, req):
+    reqs = [dict(req)]
+    aprendizajes.aplicar_aprendizajes_a_requisitos(reqs)
+    assert reqs[0]["eliminatorio_usuario"] is True and reqs[0]["descarte_aprendido"] is True
+    assert descartes.motivos_descarte({"requisitos": reqs}, RESTRICCIONES) == []
+    reqs[0].pop("descarte_aprendido")  # «Me descarta» en esta misma oferta: vale siempre
+    assert [m["categoria"] for m in descartes.motivos_descarte({"requisitos": reqs}, RESTRICCIONES)] == ["RUBRO"]

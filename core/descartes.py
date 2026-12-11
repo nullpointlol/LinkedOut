@@ -90,6 +90,11 @@ _NO_EXIGIDO = re.compile(
     r"\b(?:no|sin|deseabl\w*|valorabl\w*|preferent\w*|opcional\w*|optativ\w*|"
     r"eventual\w*|ocasional\w*|no excluyente|se valora\w*|un plus)\b"
 )
+# Lo que la oferta pide como deseable: un «Me descarta» aprendido en otra oferta no descarta por esto
+_DESEABLE = re.compile(
+    r"\b(?:deseabl\w*|valorabl\w*|preferent\w*|opcional\w*|se valora\w*|valorar\w*|un plus|plus|suma|"
+    r"no excluyente|ideal\w*|nice to have|advantage\w*|preferred|not required)\b"
+)
 _VIAJES = re.compile(r"\b(?:viaj(?:ar|es?|ando)|trasladarse al interior)\b")
 _REUBICACION = re.compile(r"\b(?:reubic\w*|mud(?:arse|anza)|radicarse)\b")
 MAX_LOCALIDADES = 200
@@ -289,6 +294,9 @@ def motivos_descarte(analisis: dict, restricciones: dict) -> list[dict]:
             continue
         nombre, texto = req.get("nombre"), req.get("texto", req.get("nombre"))
         if not isinstance(nombre, str) or not isinstance(texto, str) or not texto.strip():
+            continue
+        if req.get("descarte_aprendido") and (req.get("tipo") == "REQUISITO_DESEABLE"
+                                              or _DESEABLE.search(_normalizar(f"{nombre} {texto}"))):
             continue
         if req.get("eliminatorio_usuario") is True:
             categoria = req.get("categoria_descarte")

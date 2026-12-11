@@ -362,7 +362,8 @@ def _recalcular_y_persistir_post(post: Dict[str, Any], *, updated_at_esperado: O
                     k = clave_requisito(p_r.get("nombre"))
                     if k in req_map:
                         r_orig = req_map[k]
-                        for campo in ("estado", "approved", "aprendido", "eliminatorio", "eliminatorio_usuario", "categoria_descarte"):
+                        for campo in ("estado", "approved", "aprendido", "eliminatorio", "eliminatorio_usuario",
+                                      "categoria_descarte", "descarte_aprendido"):
                             if campo in r_orig:
                                 p_r[campo] = r_orig[campo]
                             else:
@@ -909,8 +910,11 @@ def _propagar_requisito(post_id: int, nombre: str, eliminatorio: Optional[bool],
                 else:
                     r_dest["eliminatorio"] = eliminatorio
                     r_dest["eliminatorio_usuario"] = eliminatorio
-                    if not eliminatorio:
+                    if eliminatorio:
+                        r_dest["descarte_aprendido"] = True
+                    else:
                         r_dest.pop("categoria_descarte", None)
+                        r_dest.pop("descarte_aprendido", None)
 
         if not hubo_match:
             continue
@@ -1365,6 +1369,7 @@ def build_radar_router(get_radar: Callable[[], Any]) -> APIRouter:
             if req is not None:
                 req["eliminatorio"] = payload.eliminatorio
                 req["eliminatorio_usuario"] = payload.eliminatorio
+                req.pop("descarte_aprendido", None)
                 if not payload.eliminatorio:
                     req.pop("categoria_descarte", None)
         if req is None:

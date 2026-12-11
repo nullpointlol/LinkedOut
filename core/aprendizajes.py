@@ -198,7 +198,7 @@ def aplicar_aprendizajes_a_requisitos(requisitos: Any) -> int:
             if req.get("estado") == "BRECHA_REAL" and req.get("eliminatorio_usuario") is None:
                 propios = _terminos(f"{req.get('nombre') or ''} {req.get('texto') or ''}")
                 if any(_mismo_rubro(t, propios) for t, _ in descartes):
-                    req["eliminatorio"] = req["eliminatorio_usuario"] = True
+                    req["eliminatorio"] = req["eliminatorio_usuario"] = req["descarte_aprendido"] = True
                     cambiados += 1
             continue
         entrada = aprendidos[c_req]
@@ -210,8 +210,11 @@ def aplicar_aprendizajes_a_requisitos(requisitos: Any) -> int:
         if isinstance(decision, bool):
             req["eliminatorio"] = decision
             req["eliminatorio_usuario"] = decision
-            if not decision:
+            if decision:
+                req["descarte_aprendido"] = True
+            else:
                 req.pop("categoria_descarte", None)
+                req.pop("descarte_aprendido", None)
 
         if estado in ("MATCH_DIRECTO", "TRANSFERIBLE", "BRECHA_REAL"):
             req["estado"] = estado

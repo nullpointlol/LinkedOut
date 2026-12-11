@@ -266,6 +266,7 @@ Responde ÚNICAMENTE un objeto JSON válido con las claves:
                 for t in tags:
                     # El proveedor no puede atribuirse una decisión del usuario.
                     t.pop("eliminatorio_usuario", None)
+                    t.pop("descarte_aprendido", None)
                     t.pop("aprendido", None)
                     if t.get("estado") == "TRANSFERIBLE":
                         # Transferible identificado por el modelo: cuenta solo, sin aprobación del usuario
