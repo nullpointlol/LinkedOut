@@ -47,6 +47,9 @@ def _abrir_hoja(page):
     page.click("#radarProcesosFlecha")
     page.wait_for_selector("#radarProcesosPanel:not([hidden])")
     page.wait_for_timeout(600)
+    assert page.locator("#radarPortalesInterruptores").is_hidden()  # Portales empieza plegado
+    page.click("#radarPortalesPlegar")
+    page.wait_for_selector("#radarPortalesInterruptores:not([hidden])")
 
 
 def _con_portales():
@@ -285,6 +288,31 @@ def test_flecha_lateral_abre_la_hoja_y_se_cierra_con_clic_afuera_y_esc(navegador
                 page.keyboard.press("Escape")
             page.wait_for_selector("#radarProcesosPanel[hidden]", state="attached")
             assert flecha.get_attribute("aria-expanded") == "false"
+        assert not errores.lista, errores.lista
+    finally:
+        contexto.close()
+
+
+def test_el_interruptor_general_pausa_todos_y_cada_uno_vuelve_a_como_estaba(navegador, portal):  # noqa: F811
+    base, _ = portal
+    _con_portales()
+    portales_store.pausar("indeed")
+    contexto, page, errores = _abrir(navegador, base, 390)
+    try:
+        _abrir_hoja(page)
+        general = page.locator("#radarPortalesGeneralBtn")
+        assert general.inner_text().strip() == "Pausar"
+        general.click()
+        page.wait_for_function("() => document.getElementById('radarPortalesGeneralBtn').textContent.trim() === 'Reanudar'")
+        assert set(portales_store.pausados()) >= {"jooble", "indeed"}
+        jooble = page.locator('#radarPortalesInterruptores [data-portal="jooble"]')
+        assert jooble.locator("button").is_disabled() and jooble.locator(".proc-estado").inner_text().startswith("En pausa")
+        assert page.inner_text("#radarPortalesResumen") == "Todos en pausa"
+        general.click()
+        page.wait_for_function("() => document.getElementById('radarPortalesGeneralBtn').textContent.trim() === 'Pausar'")
+        assert set(portales_store.pausados()) == {"indeed"}
+        assert jooble.locator("button").inner_text().strip() == "Pausar" and not jooble.locator("button").is_disabled()
+        assert page.locator('#radarPortalesInterruptores [data-portal="indeed"] button').inner_text().strip() == "Reanudar"
         assert not errores.lista, errores.lista
     finally:
         contexto.close()

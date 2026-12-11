@@ -338,6 +338,12 @@ button.req-estado:hover { background: var(--bg-hover); }
   display: flex; flex-direction: column; min-width: 0; overflow: hidden;
   background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
 }
+.proc-portales-cab { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.proc-plegar-titulo { flex: 1; min-width: 0; }
+.proc-plegar { display: flex; flex: 1; align-items: center; gap: var(--sp-2); min-width: 0; min-height: 40px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.proc-plegar .ico { flex: none; transition-property: transform; transition-duration: 150ms; transition-timing-function: ease-out; }
+.proc-plegar[aria-expanded="true"] .ico { transform: rotate(90deg); }
+.proc-plegar .proc-estado { margin-left: auto; }
 .proc-fila-control { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; padding: var(--sp-2) var(--sp-3); }
 .proc-fila-control + .proc-fila-control { border-top: 1px solid var(--border-subtle); }
 .proc-cuentas { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2) var(--sp-3); border-top: 1px solid var(--border-subtle); }

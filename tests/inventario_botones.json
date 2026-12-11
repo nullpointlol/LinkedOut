@@ -556,6 +556,16 @@
       "texto": "Reanudar"
     },
     {
+      "clave": "#radarPortalesPlegar",
+      "vista": "radar",
+      "texto": "Portales"
+    },
+    {
+      "clave": "#radarPortalesGeneralBtn",
+      "vista": "radar",
+      "texto": "Pausar"
+    },
+    {
       "clave": "#radarLimpiezaBtn",
       "vista": "radar",
       "texto": "Limpiar"

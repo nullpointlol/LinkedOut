@@ -1800,7 +1800,7 @@ def api_portales_estado():
     from core.reglas_portales import NOMBRES, PORTALES, leer_reglas_portales
 
     validas, invalidas = leer_reglas_portales()
-    pausados = portales_store.pausados()
+    pausados = portales_store.pausados(propios=True)
     medianoche = portales_store.ahora_iso(_dt.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0))
     salida = []
     for portal in PORTALES:
@@ -1816,7 +1816,7 @@ def api_portales_estado():
             "modo": regla.modo if regla else None,
             "pausado": portal in pausados, "motivo_pausa": (pausados.get(portal) or {}).get("motivo", ""),
         })
-    return {"portales": salida, "lecturas": portales_store.lecturas(20)}
+    return {"portales": salida, "lecturas": portales_store.lecturas(20), "general_pausado": portales_store.pausa_general()}
 
 
 class PausaPortalIn(BaseModel):
@@ -1825,11 +1825,11 @@ class PausaPortalIn(BaseModel):
 
 @app.post("/api/portales/{portal}/pausa", dependencies=_GUARDA)
 def api_portal_pausa(portal: str, payload: PausaPortalIn):
-    """Pausa o reanuda el radar de un portal (panel de procesos). Reanudar también levanta la pausa que puso
-    el radar solo cuando el portal pidió una verificación."""
+    """Pausa o reanuda el radar de un portal (panel de procesos), o todos con `todos`. Reanudar también levanta
+    la pausa que puso el radar solo cuando el portal pidió una verificación."""
     from core import portales_store
     from core.reglas_portales import PORTALES
-    if portal not in PORTALES:
+    if portal not in PORTALES and portal != portales_store.TODOS:
         raise HTTPException(status_code=404, detail="Portal desconocido")
     if payload.pausado:
         portales_store.pausar(portal)

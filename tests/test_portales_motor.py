@@ -481,3 +481,14 @@ def test_un_captcha_no_reemplaza_la_pausa_del_panel():
     portales_store.pausar("indeed", portales_store.MOTIVO_PAUSA_VERIFICACION, hasta=portales_store.manana())
     portales_store.pausar("indeed")
     assert portales_store.pausados()["indeed"]["hasta"] is None
+
+
+def test_la_pausa_general_pausa_todos_sin_tocar_la_de_cada_uno():
+    from core.reglas_portales import PORTALES
+    portales_store.pausar("indeed")
+    portales_store.pausar(portales_store.TODOS)
+    assert set(portales_store.pausados()) == set(PORTALES)
+    assert portales_store.pausados()["jooble"]["motivo"] == portales_store.MOTIVO_PAUSA_GENERAL
+    assert set(portales_store.pausados(propios=True)) == {"indeed"}
+    portales_store.reanudar(portales_store.TODOS)
+    assert set(portales_store.pausados()) == {"indeed"}

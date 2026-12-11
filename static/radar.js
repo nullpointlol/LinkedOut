@@ -1783,8 +1783,47 @@
     return `Última vuelta ${haceCuanto(p.ultima)}${nuevas}`;
   }
 
+  /** Interruptor general y resumen de la sección plegable: en pausa general, cada portal conserva su estado. */
+  function renderPortalesGeneral(cont, data) {
+    const general = !!(data && data.general_pausado);
+    const portales = data && Array.isArray(data.portales) ? data.portales : [];
+    const corriendo = general ? 0 : portales.filter((p) => p.corre && !p.pausado).length;
+    const resumen = $('radarPortalesResumen');
+    if (resumen) pintarEstado(resumen, general ? 'Todos en pausa' : `${corriendo} de ${portales.length} corriendo`,
+      general ? 'pausa' : (corriendo ? 'activo' : ''));
+    const btn = $('radarPortalesGeneralBtn');
+    if (!btn) return general;
+    pintarAccion(btn, general);
+    btn.disabled = false;
+    btn.title = general ? 'Reanudar todos los portales (cada uno vuelve a como estaba)' : 'Pausar todos los portales';
+    btn.onclick = async () => {
+      btn.disabled = true;
+      const r = await fetch('/api/portales/todos/pausa', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-LinkedOut-Origen': 'portal' },
+        body: JSON.stringify({ pausado: !general }),
+      });
+      if (r.ok) renderRadaresPortales(cont, await r.json());
+      else { btn.disabled = false; mostrarMensaje('No se pudieron cambiar los portales.', 'error'); }
+    };
+    return general;
+  }
+
+  function plegarPortales() {
+    const btn = $('radarPortalesPlegar');
+    const cont = $('radarPortalesInterruptores');
+    if (!btn || !cont || btn.dataset.listo) return;
+    btn.dataset.listo = '1';
+    btn.addEventListener('click', () => {
+      const abierto = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', String(abierto));
+      cont.hidden = !abierto;
+    });
+  }
+
   function renderRadaresPortales(cont, data) {
     cont.textContent = '';
+    plegarPortales();
+    const general = renderPortalesGeneral(cont, data);
     const lecturas = data && Array.isArray(data.lecturas) ? data.lecturas : [];
     for (const p of (data && Array.isArray(data.portales) ? data.portales : [])) {
       const fila = document.createElement('div');
@@ -1797,7 +1836,8 @@
       nombre.textContent = p.nombre || p.portal;
       const estado = document.createElement('span');
       estado.className = 'proc-estado';
-      const est = estadoRadarPortal(p);
+      const est = general && p.corre ? { texto: p.pausado ? 'En pausa' : 'En pausa general', tono: 'pausa' }
+        : estadoRadarPortal(p);
       pintarEstado(estado, est.texto, est.tono);
       const detalle = document.createElement('span');
       detalle.className = 'proc-fila-detalle';
@@ -1808,8 +1848,9 @@
       btn.type = 'button';
       btn.className = 'btn btn-sm proc-accion';
       pintarAccion(btn, !!p.pausado || !p.corre);  // apagado: no corre, así que lo que haría es reanudar
-      btn.disabled = !p.corre && !p.pausado;  // apagado en las reglas: se prende en Mi perfil
-      btn.title = btn.disabled ? 'Apagado: se prende en Mi perfil › Portales' : `${btn.textContent} ${p.nombre || p.portal}`;
+      btn.disabled = general || (!p.corre && !p.pausado);  // apagado en las reglas: se prende en Mi perfil
+      btn.title = general ? 'Todos los portales están en pausa: reanudalos arriba'
+        : (btn.disabled ? 'Apagado: se prende en Mi perfil › Portales' : `${btn.textContent} ${p.nombre || p.portal}`);
       btn.addEventListener('click', async () => {
         btn.disabled = true;
         const r = await fetch(`/api/portales/${encodeURIComponent(p.portal)}/pausa`, {

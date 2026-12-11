@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from core import radar_store
 from core.portales import texto_de_oferta
-from core.reglas_portales import NOMBRES
+from core.reglas_portales import NOMBRES, PORTALES
 
 NUEVA, DUPLICADA, VISTA = "nueva", "duplicada", "vista"
 
@@ -203,6 +203,9 @@ MOTIVO_PAUSA_MANUAL = "Pausado desde el panel"
 
 
 MOTIVO_PAUSA_VERIFICACION = "Pidió una verificación (captcha): pausado hasta mañana"
+# Interruptor general: pausa todos los portales sin tocar la pausa propia de cada uno
+TODOS = "todos"
+MOTIVO_PAUSA_GENERAL = "Todos los portales en pausa"
 
 
 def manana(momento: Optional[datetime] = None) -> datetime:
@@ -235,14 +238,27 @@ def reanudar(portal: str, db_path: Optional[Path] = None) -> None:
         conn.close()
 
 
-def pausados(db_path: Optional[Path] = None) -> Dict[str, Dict[str, str]]:
-    """{portal: {motivo, desde, hasta}} de los radares de portal pausados; una pausa vencida se levanta."""
+def pausados(db_path: Optional[Path] = None, propios: bool = False) -> Dict[str, Dict[str, str]]:
+    """{portal: {motivo, desde, hasta}} de los radares de portal pausados; una pausa vencida se levanta.
+    Con el interruptor general en pausa, todos lo están; `propios` da solo la pausa de cada portal."""
     conn = radar_store._connect(db_path)
     try:
         with conn:
             conn.execute("DELETE FROM portales_pausa WHERE hasta IS NOT NULL AND hasta <= ?", (ahora_iso(),))
-        return {p: {"motivo": m, "desde": d, "hasta": h}
-                for p, m, d, h in conn.execute("SELECT portal, motivo, desde, hasta FROM portales_pausa")}
+        filas = {p: {"motivo": m, "desde": d, "hasta": h}
+                 for p, m, d, h in conn.execute("SELECT portal, motivo, desde, hasta FROM portales_pausa")}
+    finally:
+        conn.close()
+    general = filas.pop(TODOS, None)
+    if general is None or propios:
+        return filas
+    return {p: filas.get(p) or {**general, "motivo": MOTIVO_PAUSA_GENERAL} for p in PORTALES}
+
+
+def pausa_general(db_path: Optional[Path] = None) -> bool:
+    conn = radar_store._connect(db_path)
+    try:
+        return conn.execute("SELECT 1 FROM portales_pausa WHERE portal = ?", (TODOS,)).fetchone() is not None
     finally:
         conn.close()
 

@@ -842,9 +842,16 @@
             </div>
           </section>
           <section class="proc-seccion" aria-labelledby="radarProcesosPortalesTitulo">
-            <h3 id="radarProcesosPortalesTitulo" class="proc-seccion-titulo">Portales</h3>
-            <!-- Un radar por portal: cada uno se pausa y se reanuda solo (static/radar.js, renderRadaresPortales) -->
-            <div id="radarPortalesInterruptores" class="proc-filas"></div>
+            <!-- Plegable con interruptor general; cada portal guarda su propia pausa (static/radar.js, renderRadaresPortales) -->
+            <div class="proc-portales-cab">
+              <h3 id="radarProcesosPortalesTitulo" class="proc-seccion-titulo proc-plegar-titulo">
+                <button type="button" id="radarPortalesPlegar" class="proc-plegar" aria-expanded="false" aria-controls="radarPortalesInterruptores">
+                  <svg class="ico" aria-hidden="true"><use href="/static/iconos.svg#chevron-right"></use></svg>Portales <span id="radarPortalesResumen" class="proc-estado"></span>
+                </button>
+              </h3>
+              <button type="button" id="radarPortalesGeneralBtn" class="btn btn-sm proc-accion">Pausar</button>
+            </div>
+            <div id="radarPortalesInterruptores" class="proc-filas" hidden></div>
           </section>
           <section class="proc-seccion" aria-labelledby="radarProcesosEnCursoTitulo">
             <h3 id="radarProcesosEnCursoTitulo" class="proc-seccion-titulo">En curso <span id="radarEnCursoCuenta" class="proc-conteo">0</span></h3>
