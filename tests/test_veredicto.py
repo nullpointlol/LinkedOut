@@ -1,4 +1,4 @@
-"""Veredicto en lote: «si» va al análisis completo, «quizas» queda sin CV, «no» se ignora."""
+"""Veredicto en lote: «si» y «quizas» van al análisis completo, «no» se ignora."""
 import pytest
 
 from core import radar_store
@@ -43,7 +43,7 @@ async def test_cada_veredicto_lleva_la_oferta_a_su_lugar(tmp_path):
     await radar._ejecutar(trabajo)
     si, quizas, no = (radar_store.get_post(i) for i in ids)
     assert si["estado"] == "OFERTA" and si["triage"]["veredicto"] == "si"
-    assert quizas["estado"] == "ANALIZADA" and es_solo_veredicto(quizas["analisis"]) and quizas["analisis"].get("match_score") is None
+    assert quizas["estado"] == "OFERTA" and quizas["triage"]["veredicto"] == "quizas"
     assert no["estado"] == "IGNORADA" and no["analisis"]["no_apto"]["motivos"][0]["texto"] == "otro rubro"
     assert radar._siguiente_trabajo(True) == ("analizar", [radar_store.get_post(ids[0])])
     assert pedidos == [ids]

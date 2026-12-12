@@ -110,3 +110,9 @@ def test_un_descarte_aprendido_no_descarta_lo_deseable(aprendido, req):
     assert descartes.motivos_descarte({"requisitos": reqs}, RESTRICCIONES) == []
     reqs[0].pop("descarte_aprendido")  # «Me descarta» en esta misma oferta: vale siempre
     assert [m["categoria"] for m in descartes.motivos_descarte({"requisitos": reqs}, RESTRICCIONES)] == ["RUBRO"]
+
+
+def test_una_tarea_que_solo_menciona_el_rubro_aprendido_no_descarta(aprendido):
+    reqs = [_req("Evidencia documental", tipo="RESPONSABILIDAD",
+                 texto="Preparar evidencia documental de servicios legales corporativos")]
+    assert aprendizajes.aplicar_aprendizajes_a_requisitos(reqs) == 0 and "eliminatorio_usuario" not in reqs[0]

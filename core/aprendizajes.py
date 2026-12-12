@@ -196,7 +196,9 @@ def aplicar_aprendizajes_a_requisitos(requisitos: Any) -> int:
             # «Me descarta» aprende el rubro, no solo el nombre exacto: una brecha que comparte
             # sus términos con un descarte aprendido también descarta. Solo marca el descarte, nunca el estado
             if req.get("estado") == "BRECHA_REAL" and req.get("eliminatorio_usuario") is None:
-                propios = _terminos(f"{req.get('nombre') or ''} {req.get('texto') or ''}")
+                # De una tarea cuenta solo el nombre: su texto nombra lo que acompaña (auditorías, ventas), no el oficio
+                texto = "" if req.get("tipo") == "RESPONSABILIDAD" else req.get("texto") or ""
+                propios = _terminos(f"{req.get('nombre') or ''} {texto}")
                 if any(_mismo_rubro(t, propios) for t, _ in descartes):
                     req["eliminatorio"] = req["eliminatorio_usuario"] = req["descarte_aprendido"] = True
                     cambiados += 1

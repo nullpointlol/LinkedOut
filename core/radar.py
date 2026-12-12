@@ -196,9 +196,10 @@ MAX_INTENTOS_ANALISIS = 3
 CONCURRENCIA_PROCESO = 1
 
 def _va_al_analisis_completo(post: Dict[str, Any]) -> bool:
-    """Lo priorizado, lo cargado a mano y el veredicto «si» se analizan enteros; el resto espera su veredicto."""
+    """Lo priorizado, lo cargado a mano y el veredicto «si» o «quizas» se analizan enteros; el resto espera su veredicto."""
     triage = post.get("triage") if isinstance(post.get("triage"), dict) else {}
-    return bool(post.get("prioridad")) or post.get("fuente") == radar_store.FUENTE_MANUAL or triage.get("veredicto") == "si"
+    return (bool(post.get("prioridad")) or post.get("fuente") == radar_store.FUENTE_MANUAL
+            or triage.get("veredicto") in ("si", "quizas"))
 
 
 async def escribir_post_con_espera(post_id: int, **cambios: Any) -> bool:
@@ -1890,7 +1891,7 @@ class RadarLoop:
         await self._emitir_post(post_id)
 
     async def _dar_veredicto(self, lote: List[Dict[str, Any]]) -> None:
-        """Una llamada por lote: «si» pasa al análisis completo; «quizas» queda analizada sin CV; «no», ignorada."""
+        """Una llamada por lote: «si» y «quizas» pasan al análisis completo (decide el umbral); «no», ignorada."""
         preparados = []
         for post in lote:
             if not self._sigue_en(post["id"], "OFERTA"):
@@ -1927,7 +1928,7 @@ class RadarLoop:
             if actual is None or actual["estado"] != "OFERTA":
                 continue
             triage = dict(actual.get("triage") or {}, veredicto=veredicto["v"], motivo_veredicto=veredicto["motivo"])
-            if veredicto["v"] == "si":
+            if veredicto["v"] in ("si", "quizas"):
                 radar_store.update_post(post_id, triage=triage, intentos=0, error=None)
                 self._proc_event.set()
                 continue
