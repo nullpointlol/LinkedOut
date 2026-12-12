@@ -87,3 +87,10 @@ async def test_el_analisis_pide_requisitos_implicitos(monkeypatch):
     assert "REQUISITOS IMPLÍCITOS" in vistos[0] and "idioma de trabajo" in vistos[0]
     reqs = {r["nombre"]: (r.get("implicito"), bool(r.get("logistico"))) for r in resultado["requisitos"]}
     assert reqs == {"Portugués": ("idioma", False), "Trabajo remoto": ("modalidad", True), "SQL": (None, False)}
+
+
+def test_lo_marcado_prevalece_sobre_el_cv():
+    from core.competencias import para_prompt
+    texto = para_prompt({"en_parte": [{"nombre": "Python", "fuente": "marcado"}]})
+    assert "nunca MATCH_DIRECTO" in texto and "[marcado] prevalece" in texto
+    assert "prevalece" not in para_prompt({"sabe": [{"nombre": "SQL", "fuente": "perfil"}]})

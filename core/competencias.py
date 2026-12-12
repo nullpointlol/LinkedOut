@@ -64,7 +64,7 @@ def para_prompt(grupos: Optional[Dict[str, List[Dict[str, str]]]] = None, *, con
     grupos = competencias() if grupos is None else grupos
     titulos = (
         ("sabe", "SABE (MATCH_DIRECTO si el requisito es esto o lo equivalente)"),
-        ("en_parte", "SABE EN PARTE (TRANSFERIBLE)"),
+        ("en_parte", "SABE EN PARTE (TRANSFERIBLE, nunca MATCH_DIRECTO)"),
         ("no_sabe", "NO SABE (BRECHA_REAL aunque algo del CV se parezca)"),
         ("descarta", "LO DESCARTA (si la oferta lo exige como excluyente, eliminatorio: true)"),
         ("no_descarta", "NO LO DESCARTA (le falte o no, eliminatorio: false)"),
@@ -75,6 +75,9 @@ def para_prompt(grupos: Optional[Dict[str, List[Dict[str, str]]]] = None, *, con
         if items:
             texto = "; ".join(f"{i['nombre']} [{i['fuente']}]" if con_fuente else i["nombre"] for i in items)
             lineas.append(f"{titulo}: {texto}")
+    if con_fuente and any(i.get("fuente") == "marcado" for items in grupos.values() for i in items or []):
+        lineas.append("Lo [marcado] prevalece sobre la EXPERIENCIA REAL: si el requisito es eso o lo equivalente "
+                      "(p. ej. «Scripting en Python» es Python), va el estado de su grupo aunque el CV parezca decir otra cosa.")
     if grupos.get("descarta") or grupos.get("no_descarta"):
         lineas.append("La decisión de descarte vale también para redacciones equivalentes del mismo rubro, nunca para "
                       "otros rubros; marcar algo como descarte no convierte un MATCH_DIRECTO o TRANSFERIBLE en BRECHA_REAL.")

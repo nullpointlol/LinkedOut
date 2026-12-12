@@ -119,7 +119,7 @@ def test_veto_y_prompt(clean_aprendizajes):
     assert lineas[0].startswith("NO SABE") and "Kubernetes [marcado]" in lineas[0]
     assert lineas[1].startswith("LO DESCARTA") and "Guardias 24/7 [marcado]" in lineas[1]
     assert lineas[2].startswith("NO LO DESCARTA") and "Gastronomía [marcado]" in lineas[2]
-    assert "nunca para otros rubros" in lineas[3]
+    assert "[marcado] prevalece" in lineas[3] and "nunca para otros rubros" in lineas[4]
 
     # Veto de descarte: false explícito limpia categoria_descarte y fija eliminatorio=False
     req_veto = [
