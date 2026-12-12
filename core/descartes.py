@@ -104,17 +104,16 @@ _DESEABLE = re.compile(
     r"no excluyente|ideal\w*|nice to have|advantage\w*|preferred|not required)\b"
 )
 _INGLES = re.compile(r"\b(?:ingles|english)\b")
-# Conversacional o más: lo que exige hablarlo (el básico o el técnico de lectura no)
-_NIVEL_AVANZADO = re.compile(
-    r"\b(?:avanzad\w*|advanced|fluid\w*|fluen\w*|bilingu\w*|c1|c2|nativ\w*|native|conversacional\w*|conversational|"
-    r"intermedi\w*|intermediate|upper|b1|b2|oral\w*|hablad\w*|spoken|excelente|muy buen\w*|buen nivel|strong|good|"
-    r"solid\w*|proficien\w*|entrevista en ingles|interview in english)\b")
+# Hablarlo con soltura: conversacional, fluido, bilingüe, nativo u oral (intermedio, avanzado, básico o técnico no)
+_NIVEL_HABLADO = re.compile(
+    r"\b(?:conversacional\w*|conversational|conversation|fluid\w*|fluen\w*|bilingu\w*|nativ\w*|native|c2|"
+    r"oral\w*|hablad\w*|spoken|speaking|entrevista\w* en ingles|interview\w* in english)\b")
 
 
-def ingles_avanzado(texto: str) -> bool:
-    """Si el texto exige inglés conversacional o más (no como deseable)."""
+def ingles_conversacional(texto: str) -> bool:
+    """Si el texto exige inglés conversacional, fluido, bilingüe u oral (no como deseable)."""
     normalizado = _normalizar(texto or "")
-    return bool(_INGLES.search(normalizado) and _NIVEL_AVANZADO.search(normalizado)
+    return bool(_INGLES.search(normalizado) and _NIVEL_HABLADO.search(normalizado)
                 and not _NO_EXIGIDO.search(normalizado))
 
 
@@ -310,7 +309,7 @@ def motivos_descarte(analisis: dict, restricciones: dict) -> list[dict]:
                 and req.get("tipo") == "REQUISITO_EXCLUYENTE" and isinstance(req.get("nombre"), str)):
             cita = req.get("texto") if isinstance(req.get("texto"), str) else req["nombre"]
             # Una oferta escrita en inglés lo pide aunque no lo nombre (requisito implícito de idioma)
-            if ingles_avanzado(f"{req['nombre']}. {cita}") or (
+            if ingles_conversacional(f"{req['nombre']}. {cita}") or (
                     req.get("implicito") == "idioma" and _INGLES.search(_normalizar(req["nombre"]))):
                 if (req["nombre"], "IDIOMA") not in vistos:
                     vistos.add((req["nombre"], "IDIOMA"))

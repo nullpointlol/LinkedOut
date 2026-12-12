@@ -1,4 +1,4 @@
-"""Ofertas que exigen inglés conversacional o más, según el perfil."""
+"""Ofertas que exigen inglés conversacional o fluido, según el perfil."""
 import pytest
 
 from core import descartes
@@ -11,12 +11,12 @@ def _req(nombre, texto=None, tipo="REQUISITO_EXCLUYENTE", estado="MATCH_DIRECTO"
 
 
 @pytest.mark.parametrize("req", [
-    _req("Inglés avanzado"),
+    _req("Inglés fluido"),
     _req("Inglés", "Fluent English is a must"),
     _req("Bilingüe inglés y español", "Bilingual English/Spanish (C1)"),
-    _req("Inglés intermedio", "English B1"),
     _req("Inglés conversacional", "Inglés conversacional"),
-    _req("Inglés", "Excelente nivel de inglés y habilidades de comunicación"),
+    _req("Inglés", "Inglés avanzado oral y escrito"),
+    _req("Inglés", "Entrevista en inglés"),
     _req("Inglés (idioma de trabajo)", "We are looking for a support specialist") | {"implicito": "idioma"},
 ])
 def test_ingles_avanzado_exigido_descarta(req):
@@ -24,13 +24,17 @@ def test_ingles_avanzado_exigido_descarta(req):
 
 
 @pytest.mark.parametrize("req,restricciones", [
-    (_req("Inglés avanzado", tipo="REQUISITO_DESEABLE"), SIN_INGLES),
-    (_req("Inglés", "Inglés avanzado (no excluyente)"), SIN_INGLES),
+    (_req("Inglés avanzado"), SIN_INGLES),
+    (_req("Inglés intermedio", "English B1"), SIN_INGLES),
+    (_req("Inglés", "Advanced English (C1)"), SIN_INGLES),
+    (_req("Inglés", "Excelente nivel de inglés"), SIN_INGLES),
+    (_req("Inglés fluido", tipo="REQUISITO_DESEABLE"), SIN_INGLES),
+    (_req("Inglés", "Inglés fluido (no excluyente)"), SIN_INGLES),
     (_req("Inglés básico", "Inglés básico requerido"), SIN_INGLES),
     (_req("Inglés técnico", "Inglés técnico para lectura de documentación"), SIN_INGLES),
     (_req("Español (idioma de trabajo)", "Buscamos analista") | {"implicito": "idioma"}, SIN_INGLES),
-    (_req("Inglés avanzado"), {}),
-    (_req("Inglés avanzado") | {"eliminatorio_usuario": False}, SIN_INGLES),
+    (_req("Inglés fluido"), {}),
+    (_req("Inglés fluido") | {"eliminatorio_usuario": False}, SIN_INGLES),
 ])
 def test_lo_demas_no_descarta_por_idioma(req, restricciones):
     assert descartes.motivos_descarte({"requisitos": [req]}, restricciones) == []

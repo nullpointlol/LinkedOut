@@ -621,7 +621,7 @@
             ['viajes_frecuentes_o_interior', 'Acepta viajes frecuentes o al interior', 'checkbox'],
             ['reubicacion', 'Acepta reubicación', 'checkbox'],
             ['rubro_o_funcion_exigida_sin_experiencia', 'Postularte aunque pidan experiencia en un rubro o función que no tenés', 'checkbox'],
-            ['ingles_avanzado_exigido', 'Postularte aunque exijan inglés conversacional o superior', 'checkbox'],
+            ['ingles_avanzado_exigido', 'Postularte aunque exijan inglés conversacional o fluido', 'checkbox'],
         ]) {
             campos[clave] = {titulo, tipo, input: campo(t, t.cuerpo, titulo, tipo, dato[clave])};
         }
