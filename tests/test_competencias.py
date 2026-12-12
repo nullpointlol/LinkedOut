@@ -85,6 +85,7 @@ async def test_el_analisis_pide_requisitos_implicitos(monkeypatch):
     monkeypatch.setattr(strategist, "competencias_para_prompt", lambda: "")
     resultado = await agente.analyze_offer("Vaga de analista remoto com SQL")
     assert "REQUISITOS IMPLÍCITOS" in vistos[0] and "idioma de trabajo" in vistos[0]
+    assert "EXPERIENCIA EN UN ROL" in vistos[0] and "VARIAS BÚSQUEDAS EN UN POST" in vistos[0] and "otras_busquedas" in vistos[0]
     reqs = {r["nombre"]: (r.get("implicito"), bool(r.get("logistico"))) for r in resultado["requisitos"]}
     assert reqs == {"Portugués": ("idioma", False), "Trabajo remoto": ("modalidad", True), "SQL": (None, False)}
 

@@ -249,12 +249,15 @@ Si un requisito coincide o se cubre con las COMPETENCIAS EXPANDIDAS Y VALIDADAS 
 Responde ÚNICAMENTE un objeto JSON válido con las claves:
 - "es_oferta": bool
 - "empresa": str
-- "puesto": str
+- "puesto": str (si el post publica varias búsquedas, la que mejor encaja con el candidato)
+- "otras_busquedas": list[str] (los otros puestos del mismo post; vacía si es uno solo)
 - "dolores_empresa": list[str]
 - "ubicacion": {{"pais": str|null, "provincia": str|null, "localidad": str|null, "modalidad": "presencial"|"hibrida"|"remota"|null}} (dónde se trabaja según la oferta; la provincia normalizada, p. ej. «Zona Norte, Córdoba» → provincia Córdoba)
 - "requisitos": list[{{"nombre": str, "tipo": "RESPONSABILIDAD"|"REQUISITO_EXCLUYENTE"|"REQUISITO_DESEABLE", "estado": "MATCH_DIRECTO"|"TRANSFERIBLE"|"BRECHA_REAL", "justificacion": str, "equivalencia": str|null, "approved": bool, "fuente": "cv"|"competencias"|null, "implicito": "idioma"|"ubicacion"|"modalidad"|null}}]
 - "fuente": de dónde sale la evidencia de un MATCH_DIRECTO o TRANSFERIBLE (la EXPERIENCIA REAL o las COMPETENCIAS); la justificación la cita. Sin evidencia en ninguna de las dos, BRECHA_REAL y fuente null.
 - Cada requisito suma "texto": str (cita literal), "eliminatorio": bool; "categoria_descarte" solo cuando eliminatorio es true, según la regla de restricciones.
+- EXPERIENCIA EN UN ROL («experiencia como líder de soporte»): TRANSFERIBLE si la EXPERIENCIA REAL o las COMPETENCIAS muestran esas funciones aunque sin ese título; BRECHA_REAL solo si no hay ninguna.
+- VARIAS BÚSQUEDAS EN UN POST: analizá solo la que mejor encaja con el candidato; sus requisitos son los de esa búsqueda, nunca los de las otras.
 - REQUISITOS IMPLÍCITOS, siempre aunque la oferta no los escriba: el idioma de trabajo (el que pida la oferta o, si no pide ninguno, el idioma en que está escrita), comparado con los idiomas del candidato; y la ubicación y la modalidad cuando el texto las indique. Van con "implicito" y tipo REQUISITO_EXCLUYENTE; "texto" cita la frase de la oferta que lo muestra. Si la oferta ya los escribe, ese requisito lleva "implicito" y no se repite.
 """
         causa = ""

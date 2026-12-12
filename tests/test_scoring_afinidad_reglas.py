@@ -369,3 +369,11 @@ def test_brecha_de_nucleo_explica_su_motivo():
     assert out[0]["estado"] == "BRECHA_REAL" and out[0]["dura"] == "nucleo"
     assert out[0]["justificacion"] == "El puesto es de «mern» y no figura en el perfil"
     assert aplicar_reglas(out, puesto="Senior MERN Stack Developer", areas=[], base_candidato="Java SQL soporte") == out
+
+
+def test_un_cargo_del_titulo_no_es_herramienta_nucleo():
+    from core.afinidad_reglas import aplicar_reglas, extraer_tokens_nucleo
+    assert extraer_tokens_nucleo("Coordinador/a de Mesa de Ayuda", "Lideré guardias de soporte de mesa de ayuda") == []
+    req = {"nombre": "Experiencia como Líder/Coordinador de Soporte IT", "estado": "TRANSFERIBLE",
+           "tipo": "REQUISITO_EXCLUYENTE", "texto": "Experiencia como Coordinador de Soporte IT"}
+    assert aplicar_reglas([req], puesto="Coordinador/a de Soporte", areas=[], base_candidato="Guardias")[0]["estado"] == "TRANSFERIBLE"

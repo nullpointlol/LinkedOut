@@ -36,6 +36,10 @@ ROLES_Y_STOPWORDS = {
     # Variantes flexionadas usuales y niveles
     "junior", "ssr", "semisenior", "trainee", "intern", "staff", "head", "director", "directora", "directores",
     "para", "sobre", "with", "from", "into", "about",
+    # Cargos y jerarquía: nombran el rol, no una herramienta («Coordinador/a de Mesa de Ayuda»)
+    "coordinador", "coordinadora", "coordinadores", "coordinator", "lider", "lideres", "leader", "jefe", "jefa",
+    "jefes", "supervisor", "supervisora", "supervisores", "responsable", "responsables", "gerente", "gerentes",
+    "encargado", "encargada", "referente", "asistente", "assistant", "agente", "ejecutivo", "ejecutiva", "officer",
 }
 
 _RE_CERT = re.compile(
