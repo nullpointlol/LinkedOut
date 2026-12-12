@@ -1,8 +1,7 @@
 """Reglas puras de prioridades, roles, captura y elegibilidad para el motor.
 
-No importa `core.radar` ni `core.radar_store` al cargar, para evitar ciclos (el umbral del panel se lee diferido).
+No importa `core.radar` ni `core.radar_store` al cargar, para evitar ciclos.
 """
-import math
 import re
 import unicodedata
 from contextlib import contextmanager
@@ -299,38 +298,18 @@ def _aviso_completo_del_portal(fuente) -> bool:
     return regla is not None and not regla.leer_pagina_aviso
 
 
-def umbral_vigente(umbral: Optional[float] = None) -> float:
-    """El umbral de afinidad del panel; dentro de `memo_captura` se lee una sola vez."""
-    if umbral is not None:
-        return float(umbral)
-    memo = _MEMO_CAPTURA.get()
-    if memo is not None and "__umbral__" in memo:
-        return memo["__umbral__"]
-    from core import radar_store  # diferido: radar_store depende de este módulo
-    valor = float(radar_store.umbral_afinidad())
-    if memo is not None:
-        memo["__umbral__"] = valor
-    return valor
-
-
-def supera_umbral(post: dict, umbral: Optional[float] = None) -> bool:
-    """Única puerta de la generación automática: afinidad mayor al umbral del panel y sin no_apto."""
+def apta_para_cv(post: dict) -> bool:
+    """Única puerta de la generación automática: análisis completo hecho y ningún requisito que descarte."""
     analisis = post.get("analisis") if isinstance(post, dict) else None
-    if not isinstance(analisis, dict):
+    if not isinstance(analisis, dict) or not analisis or analisis.get("solo_veredicto"):
         return False
     no_apto = analisis.get("no_apto")
-    if isinstance(no_apto, dict) and no_apto.get("motivos"):
-        return False
-    try:
-        score_val = float(analisis.get("match_score"))
-    except (TypeError, ValueError, OverflowError):
-        return False
-    return math.isfinite(score_val) and score_val > umbral_vigente(umbral)
+    return not (isinstance(no_apto, dict) and no_apto.get("motivos"))
 
 
-def elegible_automatico(post: dict, umbral: Optional[float] = None) -> bool:
-    """Encolado automático: supera el umbral, abierta, captura válida, sin mensaje previo."""
-    if not supera_umbral(post, umbral):
+def elegible_automatico(post: dict) -> bool:
+    """Encolado automático: apta para CV, abierta, captura válida, sin mensaje previo."""
+    if not apta_para_cv(post):
         return False
     from core.reglas_portales import portales_sin_cv  # diferido, como radar_store
     if post.get("fuente") in portales_sin_cv():

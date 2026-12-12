@@ -18,9 +18,10 @@ logger = logging.getLogger(__name__)
 
 # Estados de un post que ya no es una oferta en curso de proceso
 _DESCARTADOS = ("DESCARTADO", "IGNORADA")
+_CON_CV = ("GENERANDO", "LISTO", "ENVIANDO", "ENVIADO")
 
 
-def _clasificar(destino: str, post: Optional[Dict[str, Any]], umbral: Optional[float]) -> List[str]:
+def _clasificar(destino: str, post: Optional[Dict[str, Any]]) -> List[str]:
     """Las métricas que suma un post nuevo de una lectura."""
     if destino in ("exterior", "ignorada_vieja"):
         return ["descartados"]
@@ -31,13 +32,8 @@ def _clasificar(destino: str, post: Optional[Dict[str, Any]], umbral: Optional[f
         return ["descartados"]
     if estado == "NUEVO" or (estado == "ERROR" and not post.get("clasificado")):
         return ["pendientes"]
-    metricas = ["ofertas"]
-    try:
-        if umbral is not None and float(post.get("match_score")) >= float(umbral):
-            metricas.append("matches")
-    except (TypeError, ValueError):
-        pass
-    return metricas
+    # «matches»: aptas para CV o que ya lo tienen
+    return ["ofertas", "matches"] if post.get("apta") or estado in _CON_CV else ["ofertas"]
 
 
 def resultados_por_consulta(consultas: Iterable[str], db_path=None) -> Dict[str, Dict[str, Any]]:
@@ -54,7 +50,6 @@ def resultados_por_consulta(consultas: Iterable[str], db_path=None) -> Dict[str,
     ]
     posts = radar_store.estados_por_urn(
         (u for nuevos in nuevos_por_lectura for u in nuevos), db_path=db_path)
-    umbral = radar_store.get_radar_state(db_path=db_path).get("umbral_match")
 
     sumas: Dict[str, Dict[str, Any]] = {}
     for lec, nuevos in zip(lecturas, nuevos_por_lectura):
@@ -69,7 +64,7 @@ def resultados_por_consulta(consultas: Iterable[str], db_path=None) -> Dict[str,
             s["con_mail"] += int(lec["con_mail"])
             s["con_mail_medidas"] += 1
         for urn, destino in nuevos.items():
-            for metrica in _clasificar(destino, posts.get(urn), umbral):
+            for metrica in _clasificar(destino, posts.get(urn)):
                 s[metrica] += 1
 
     resultado: Dict[str, Dict[str, Any]] = {}

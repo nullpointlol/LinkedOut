@@ -100,8 +100,7 @@ def test_start_stop_status(client, radar, gmail):
     data = r.json()
     assert data["gmail_configurado"] is True
     assert data["desired_running"] is False
-    for clave in ("estado", "estado_detalle", "next_cycle_at", "contadores_dia", "umbral_match",
-                  "tope_posts_dia", "tope_envios_dia", "envios_pausados"):
+    for clave in ("estado", "estado_detalle", "next_cycle_at", "contadores_dia", "tope_posts_dia", "tope_envios_dia", "envios_pausados"):
         assert clave in data
 
 
@@ -243,17 +242,17 @@ def test_lista_reusa_las_colas_mientras_no_cambian(client, monkeypatch):
     original = colas.posiciones
     monkeypatch.setattr(colas, "posiciones", lambda posts, *a: llamadas.append(len(posts)) or original(posts, *a))
     monkeypatch.setattr(radar_api, "_LUGARES_COLA", None)
-    pid = make_post("ANALIZADA", body="", analisis={"match_score": 90, "puesto": "Analista"})
-    otra = make_post("ANALIZADA", body="", analisis={"match_score": 40, "puesto": "Analista"})
+    pid = make_post("ANALIZADA", body="", analisis={"puesto": "Analista"})
+    otra = make_post("ANALIZADA", body="", analisis={"puesto": "Analista", "no_apto": {"motivos": [{"requisito": "x"}]}})
     assert client.get("/api/radar/posts").status_code == 200
     assert client.get("/api/radar/posts", params={"fuente": "manual"}).status_code == 200
     assert llamadas == [2]
     antes = {p["id"]: p["cola"] for p in client.get("/api/radar/posts").json()}
     # Un cambio en una candidata (aunque no toque `updated_at`) se ve en el próximo GET
-    radar_store.update_post(otra, analisis={"match_score": 99, "puesto": "Analista"})
+    radar_store.update_post(otra, analisis={"puesto": "Analista"})
     despues = {p["id"]: p["cola"] for p in client.get("/api/radar/posts").json()}
     assert len(llamadas) == 2
-    assert antes[pid]["posicion"] != despues[pid]["posicion"]
+    assert (antes[pid]["total"], despues[pid]["total"]) == (1, 2)
     # Vencida la vigencia, se recalcula aunque nada haya cambiado (la edad de cada oferta corre sola)
     lugares = radar_api._LUGARES_COLA
     monkeypatch.setattr(radar_api, "_LUGARES_COLA",
@@ -592,15 +591,6 @@ def test_discard_not_allowed_once_sending_or_sent(client):
 
 
 # ----------------------------------------------------------------- config
-
-def test_config_threshold_validation(client):
-    assert client.patch("/api/radar/config", json={"umbral_match": 101}).status_code == 422
-    assert client.patch("/api/radar/config", json={"umbral_match": -1}).status_code == 422
-    r = client.patch("/api/radar/config", json={"umbral_match": 70})
-    assert r.status_code == 200
-    assert r.json()["umbral_match"] == 70
-    assert radar_store.get_radar_state()["umbral_match"] == 70
-
 
 # ----------------------------------------------------------------- 404
 

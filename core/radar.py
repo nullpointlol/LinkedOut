@@ -54,7 +54,6 @@ Workers:
 """
 import asyncio
 import logging
-import math
 import random
 import re
 import sqlite3
@@ -111,7 +110,7 @@ _RE_SENAL_BUSQUEDA = re.compile(
 
 
 def orden_generacion(posts: List[dict]) -> List[dict]:
-    """Orden: prioridad 2/1/0, contacto, rol, score descendente e id FIFO.
+    """Orden: prioridad 2/1/0, contacto, rol e id FIFO.
 
     No muta la lista de entrada. Conserva la prioridad de cada pedido encolado.
     """
@@ -133,26 +132,14 @@ def orden_generacion(posts: List[dict]) -> List[dict]:
 
         rol_ord = grupo_rol(post)
 
-        analisis = post.get("analisis")
-        score_val = 0.0
-        has_valid_score = 1
-        if isinstance(analisis, dict):
-            try:
-                s = float(analisis.get("match_score"))
-                if math.isfinite(s):
-                    score_val = -s
-                    has_valid_score = 0
-            except (TypeError, ValueError, OverflowError):
-                pass
-
         pid = post.get("id") or 0
-        return (-prioridad, canal_ord, rol_ord, has_valid_score, score_val, pid)
+        return (-prioridad, canal_ord, rol_ord, pid)
 
     return sorted(list(posts), key=clave)
 
 
 def orden_backlog(posts: List[dict]) -> List[dict]:
-    """La cola y la toma usan el mismo orden de contacto, rol, score e id."""
+    """La cola y la toma usan el mismo orden de contacto, rol e id."""
     return orden_generacion(posts)
 
 
@@ -661,7 +648,7 @@ class RadarLoop:
     async def generar_automaticos(self, post_ids: Optional[List[int]] = None) -> List[int]:
         """Encola las manuales explícitas con prioridad 2 y despierta la generación.
 
-        Las automáticas elegibles (score > 70, captura suficiente, oferta abierta) ya no se encolan acá:
+        Las automáticas elegibles (aptas para CV, captura suficiente, oferta abierta) ya no se encolan acá:
         quedan ANALIZADA y el generador toma en cada turno la mejor de las colas dinámicas
         (`core.colas`). Devuelve los ids encolados (solo manuales)."""
         candidatos = ([radar_store.get_post(i) for i in post_ids] if post_ids is not None
@@ -687,7 +674,7 @@ class RadarLoop:
     async def reprocesar(self) -> Dict[str, List[int]]:
         """Vuelve a pasar lo obtenido por el flujo actual, con los workers de siempre (de a uno, a su
         ritmo): `ERROR` → `retry`; `LISTO` sin aprobar → `GENERANDO` (mensaje nuevo; el compose
-        corrige el CV si hace falta); `ANALIZADA` → `OFERTA` (análisis nuevo y, sobre el umbral, CV).
+        corrige el CV si hace falta); `ANALIZADA` → `OFERTA` (análisis nuevo y, si es apta, CV).
         No toca `DESCARTADO` (decisión del usuario o del triage), `ENVIADO`, `ENVIANDO` ni un `LISTO`
         aprobado (está en la cola de envío)."""
         hechos: Dict[str, List[int]] = {"reintento": [], "mensaje": [], "analisis": []}
@@ -1896,7 +1883,7 @@ class RadarLoop:
         await self._emitir_post(post_id)
 
     async def _dar_veredicto(self, lote: List[Dict[str, Any]]) -> None:
-        """Una llamada por lote: «si» y «quizas» pasan al análisis completo (decide el umbral); «no», ignorada."""
+        """Una llamada por lote: «si» y «quizas» pasan al análisis completo; «no», ignorada."""
         preparados = []
         for post in lote:
             if not self._sigue_en(post["id"], "OFERTA"):
@@ -2897,7 +2884,6 @@ class RadarLoop:
                 "estado": post["estado"],
                 "autor": post.get("autor") or "",
                 "puesto": analisis.get("puesto") or triage.get("puesto") or "",
-                "match_score": analisis.get("match_score"),
                 "fuente": post.get("fuente") or "busqueda",
                 "canal": post.get("canal") or "email",
             })

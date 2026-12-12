@@ -84,7 +84,7 @@ def test_list_posts_excluye_estado_sin_limite():
 def test_radar_state_defaults():
     s = get_radar_state()
     assert s["desired_running"] is False and s["estado"] == "DETENIDO"
-    assert (s["umbral_match"], s["tope_posts_dia"], s["tope_envios_dia"]) == (70, 600, 40)
+    assert (s["tope_posts_dia"], s["tope_envios_dia"]) == (600, 40)
     assert s["contadores_dia"] == {"leidos_busquedas": 0, "leidos_feed": 0, "con_email": 0, "match": 0, "listos": 0, "enviados": 0, "postulados": 0}
     assert s["envios_pausados"] is False
     assert s["ciclos_vacios_consecutivos"] == 0

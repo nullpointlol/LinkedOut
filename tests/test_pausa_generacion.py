@@ -70,7 +70,7 @@ async def test_pausa_deja_terminar_actual_pero_no_toma_otro_ni_backlog(tmp_path)
     backlog = crear_post(3, "ANALIZADA", analisis={"match_score": 78})
     gate = asyncio.Event()
     pipeline = FakePipeline(gate=gate)
-    loop = make_radar(tmp_path, pipeline=pipeline, umbral=70)
+    loop = make_radar(tmp_path, pipeline=pipeline)
     loop._generation_event = aviso = AvisoEspera()
     try:
         await loop.wake_generation()
@@ -96,7 +96,7 @@ async def test_pausa_deja_terminar_actual_pero_no_toma_otro_ni_backlog(tmp_path)
 async def test_nuevo_se_clasifica_analiza_y_reserva_automatico_durante_pausa(tmp_path):
     pid = crear_post(1, "NUEVO", prioridad=1)
     pipeline = FakePipeline()
-    loop = make_radar(tmp_path, pipeline=pipeline, umbral=60)
+    loop = make_radar(tmp_path, pipeline=pipeline)
     store.update_radar_state(generacion_pausada=True)
     try:
         loop._wake_processing()
@@ -132,7 +132,7 @@ def test_endpoint_pausa_persiste_devuelve_status_y_despierta_al_reanudar(monkeyp
 
 def test_migracion_aditiva_de_pausa_conserva_estado_anterior(tmp_path):
     db = tmp_path / "anterior.db"
-    store.update_radar_state(db_path=db, backlog_activo=False, umbral_match=73)
+    store.update_radar_state(db_path=db, backlog_activo=False)
     with sqlite3.connect(db) as conn:
         # Simula la tabla previa a esta feature, conservando todas sus otras columnas.
         columnas = {r[1] for r in conn.execute("PRAGMA table_info(radar_state)")}
@@ -140,7 +140,7 @@ def test_migracion_aditiva_de_pausa_conserva_estado_anterior(tmp_path):
             conn.execute("ALTER TABLE radar_state DROP COLUMN generacion_pausada")
     state = store.get_radar_state(db_path=db)
     assert state["generacion_pausada"] is False
-    assert state["backlog_activo"] is False and state["umbral_match"] == 73
+    assert state["backlog_activo"] is False
     store.update_radar_state(db_path=db, generacion_pausada=True)
     assert store.get_radar_state(db_path=db)["generacion_pausada"] is True
 

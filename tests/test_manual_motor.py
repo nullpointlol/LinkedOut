@@ -76,7 +76,7 @@ def test_modal_no_selecciona_historial_con_id_de_post(tab):
 @pytest.mark.parametrize("entrada", ["resume_if_needed", "wake_processing"])
 @pytest.mark.parametrize("estado", ["ANALIZADA", "NUEVO", "OFERTA"])
 async def test_manual_pendiente_se_recupera_con_radar_detenido(entrada, estado):
-    radar_store.update_radar_state(desired_running=False, umbral_match=100, backlog_activo=False)
+    radar_store.update_radar_state(desired_running=False, backlog_activo=False)
     pid = radar_store.insert_post_manual("Buscamos QA")
     radar_store.update_post(
         pid, estado=estado, prioridad=0,
@@ -134,7 +134,7 @@ async def test_triage_manual_nunca_borra_ni_descarta():
 
 @pytest.mark.asyncio
 async def test_manual_genera_cv_sin_umbral_con_el_radar_detenido():
-    radar_store.update_radar_state(umbral_match=100, backlog_activo=False)
+    radar_store.update_radar_state(backlog_activo=False)
     pid = radar_store.insert_post_manual("Buscamos QA")
     listo = asyncio.Event()
     loop = motor(triage_fn=AsyncMock(return_value={pid: {"es_busqueda_laboral": False}}))

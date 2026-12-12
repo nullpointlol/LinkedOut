@@ -15,7 +15,7 @@ APP_JS = Path("static/app.js")
 RADAR_JS = Path("static/radar.js")
 
 IDS_VISTA_RADAR = [
-    "radarToggleBtn", "radarEstadoPill", "radarUmbralInput",
+    "radarToggleBtn", "radarEstadoPill",
     "radarAprobarTodosBtn", "radarGmailAviso", "radarMostrarNavegadorBtn", "radarFiltros",
     "radarLista", "radarDetallePost", "radarEmailTo", "radarEmailSubject", "radarEmailBody",
     "radarVerPdf", "radarAprobarBtn", "radarDescartarBtn", "radarRegenerarBtn",
@@ -49,10 +49,6 @@ def test_radar_view_is_sibling_of_main_not_inside_it(soup):
 
 
 def test_radar_control_types(soup):
-    umbral = soup.find(id="radarUmbralInput")
-    assert umbral.name == "input"
-    assert umbral.get("type") == "number"
-    assert umbral.get("min") == "0" and umbral.get("max") == "100"
     destinatario = soup.find(id="radarEmailTo")
     # Texto libre (type=email) con sugerencias: permite elegir un email detectado o escribir otro
     assert destinatario.name == "input"
@@ -67,8 +63,7 @@ def test_radar_filters_states(soup):
     botones = soup.find(id="radarFiltros").find_all("button")
     estados = [b.get("data-estado") for b in botones]
     assert sorted(estados) == sorted([
-        "RELEVANTES", "PENDIENTES", "PRESELECCION", "ANALIZADA", "LISTO", "GENERANDO", "ENVIADO", "DESCARTADO", "ERROR", "TODOS",
-        "IGNORADA",  # temporal
+        "RELEVANTES", "PENDIENTES", "PRESELECCION", "ANALIZADA", "GENERANDO", "LISTO", "ENVIADO", "IGNORADA", "DESCARTADO", "ERROR", "TODOS",
     ])
     assert len(estados) == 11
 
@@ -802,7 +797,6 @@ console.log(JSON.stringify({
 def test_approve_all_revision_previa_lists_rows_and_approves_only_checked():
     out = _node(NODE_APROBAR_PRELUDE + NODE_FORMULARIO + """
 (async () => {
-  T.S.estado.umbral_match = 60;
   T.S.posts.set(1, { ...post, id: 1, updated_at: 'u1', email_to: 'rrhh@uno.test',
     triage: { puesto: 'Dev Python', empresa: 'Uno SA', alcance: 'ARGENTINA' }, analisis: { match_score: 85 } });
   T.S.posts.set(2, { ...post, id: 2, updated_at: 'u2', email_to: 'rrhh@dos.test',
@@ -834,11 +828,11 @@ def test_approve_all_revision_previa_lists_rows_and_approves_only_checked():
     assert out["visible"] is False
     d1, d2, d3 = out["datos"]
     assert d1["titulo"] == "Dev Python · Uno SA" and d1["destinatario"] == "rrhh@uno.test"
-    assert d1["ubicacion"] == "Argentina" and d1["afinidad"] == 85 and d1["alertas"] == [] and d1["marcada"] is True
+    assert d1["ubicacion"] == "Argentina" and d1["alertas"] == [] and d1["marcada"] is True
     assert d2["ubicacion"] == "Exterior" and d2["marcada"] is False
-    assert d2["alertas"] == ["Exterior", "Afinidad bajo el mínimo", "Oferta cerrada"]
+    assert d2["alertas"] == ["Exterior", "Oferta cerrada"]
     assert d3["ubicacion"] == "Sin ubicación" and d3["marcada"] is False
-    assert d3["alertas"] == ["Sin ubicación"] and d3["afinidad"] is None
+    assert d3["alertas"] == ["Sin ubicación"] and "afinidad" not in d3
     assert out["cuerpo"]["ids"] == [1]
     assert out["cuerpo"]["updated_at"] == {"1": "u1"}
     assert out["cerrado"] is True and out["abierta"] is None
@@ -1325,11 +1319,10 @@ console.log(JSON.stringify({ mixto, uno, mitad, solo }));
 
 
 @requiere_node
-def test_card_muestra_el_desglose_y_atenua_el_porcentaje_si_es_mayormente_aprendido():
+def test_card_muestra_el_desglose_y_avisa_si_es_mayormente_aprendido():
     out = _node(NODE_DOM_FALSO + """
 global.document.createElement = () => ({ dataset: {}, setAttribute() {}, innerHTML: '' });
-T.S.estado.umbral_match = 60;
-const base = { id: 1, estado: 'ANALIZADA', autor: 'Ana', match_score: 80 };
+const base = { id: 1, estado: 'ANALIZADA', autor: 'Ana' };
 const req = (n, extra) => Array.from({ length: n }, () => ({ estado: 'MATCH_DIRECTO', ...extra }));
 const aprendidos = T.crearCard({ ...base, requisitos_estado: [...req(1, {}), ...req(3, { aprendido: true })] }).innerHTML;
 const propios = T.crearCard({ ...base, requisitos_estado: req(4, {}) }).innerHTML;
@@ -1338,8 +1331,7 @@ const sinReqs = T.crearCard({ ...base }).innerHTML;
 console.log(JSON.stringify({ aprendidos, propios, deAnalisis, sinReqs }));
 """)
     assert "1 ✓ · 3 aprendidos · 0 faltan" in out["aprendidos"] and "mayormente por aprendizajes" in out["aprendidos"]
-    assert "atenuado" in out["aprendidos"]  # rediseño E2: porcentaje atenuado por clase
-    assert "4 ✓ · 0 faltan" in out["propios"] and "mayormente" not in out["propios"] and "atenuado" not in out["propios"]
+    assert "4 ✓ · 0 faltan" in out["propios"] and "mayormente" not in out["propios"]
     assert "4 aprendidos" in out["deAnalisis"]  # el análisis del detalle manda sobre el resumen de la lista
     assert "data-afinidad" not in out["sinReqs"]
 
@@ -1619,7 +1611,7 @@ console.log(JSON.stringify({
   clasesE: todasClases(nE).join(' ')
 }));
 """)
-    assert "Bajo el umbral" in out["textoA"]
+    assert "Espera CV" in out["textoA"]
     assert "Error" in out["textoE"]
     assert out["textoA"] != out["textoE"]
     assert "chip-ok" in out["clasesA"]  # rediseño E2: tono por chip
@@ -2006,7 +1998,7 @@ console.log(JSON.stringify({
     assert t["NUEVO"] == t["OFERTA"] == {"texto": "Sin clasificar", "sub": ""}
     assert t["ANALIZANDO"] == {"texto": "Preseleccionada", "sub": "analizando"}
     assert {k: t[k]["texto"] for k in ("ANALIZADA", "GENERANDO", "LISTO", "ENVIANDO", "ENVIADO", "DESCARTADO", "ERROR", "REVISAR")} == {
-        "ANALIZADA": "Bajo el umbral", "GENERANDO": "En cola", "LISTO": "Lista para enviar", "ENVIANDO": "Enviando",
+        "ANALIZADA": "Espera CV", "GENERANDO": "En cola", "LISTO": "Lista para enviar", "ENVIANDO": "Enviando",
         "ENVIADO": "Enviada", "DESCARTADO": "Descartada", "ERROR": "Error", "REVISAR": "A revisar",
     }
     assert out["manual"]["texto"] == "Postulada"
@@ -2052,11 +2044,11 @@ def test_index_filtro_de_canal_y_sin_contadores(soup):
 def test_index_chips_de_estado_con_etiquetas_nuevas(soup):
     chips = soup.find(id="radarFiltros").find_all("button")
     assert [b.get("data-estado") for b in chips] == [
-        "RELEVANTES", "PENDIENTES", "PRESELECCION", "ANALIZADA", "LISTO", "GENERANDO", "ENVIADO", "DESCARTADO", "ERROR", "TODOS",
-        "IGNORADA",  # temporal
+        "RELEVANTES", "PENDIENTES", "PRESELECCION", "ANALIZADA", "GENERANDO", "LISTO", "ENVIADO", "IGNORADA", "DESCARTADO", "ERROR", "TODOS",
     ]
     textos = [b.get_text(" ", strip=True).rsplit(" ", 1)[0] for b in chips]
-    assert textos == ["Relevantes", "Sin clasificar", "Preseleccionadas", "Bajo el umbral", "Listas", "Generando", "Enviadas", "Descartadas", "Con error", "Todas", "Ignoradas"]
+    assert textos == ["Relevantes", "Sin clasificar", "Preseleccionadas", "Esperan CV", "Generando", "Listas", "Enviadas",
+                      "Ignoradas", "Descartadas", "Con error", "Todas"]
 
 
 def test_boton_ya_me_postule(soup):

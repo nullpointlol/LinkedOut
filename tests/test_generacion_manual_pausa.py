@@ -60,7 +60,7 @@ async def test_al_reanudar_la_automatica_vuelve_igual_que_antes(tmp_path):
     tomada_antes = crear_post(2, gen_prioridad=1)
     candidata = crear_post(3, "ANALIZADA", analisis=ANALISIS_ELEGIBLE)
     pipeline = FakePipeline()
-    loop = make_radar(tmp_path, pipeline=pipeline, umbral=70)
+    loop = make_radar(tmp_path, pipeline=pipeline)
     store.update_radar_state(generacion_pausada=True)
     try:
         await loop.generate_cv(manual)

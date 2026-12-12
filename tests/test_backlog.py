@@ -17,7 +17,7 @@ from tests.perfil_ti import roles_ti  # noqa: F401
 pytestmark = pytest.mark.usefixtures("roles_ti")  # prioridades de un perfil de TI
 
 
-def test_backlog_ordena_por_afinidad_y_cerradas_al_final():
+def test_backlog_ordena_por_llegada_y_excluye_cerradas():
     import os
     m50 = crear_post(1, "ANALIZADA", analisis={"match_score": 76})
     m90 = crear_post(2, "ANALIZADA", analisis={"match_score": 90})
@@ -26,13 +26,13 @@ def test_backlog_ordena_por_afinidad_y_cerradas_al_final():
     crear_post(5, "LISTO", analisis={"match_score": 90})
     crear_post(6, "ANALIZADA", analisis={"match_score": 90}, email_body="Ya tiene mensaje")
     pendientes = [p["id"] for p in store.backlog_pendiente()]
-    # invariante: las ofertas abiertas se ordenan por afinidad descendente
-    assert pendientes[:3] == [m90, m70, m50]
+    # las ofertas abiertas, por orden de llegada
+    assert pendientes[:3] == [m50, m90, m70]
     if os.environ.get("INVARIANT_CHECK") == "1":
         return
     # defecto: con la regla unificada, ofertas cerradas quedan excluidas del backlog
     assert cerrada not in pendientes
-    assert pendientes == [m90, m70, m50]
+    assert pendientes == [m50, m90, m70]
 
 
 @pytest.mark.asyncio
@@ -41,7 +41,7 @@ async def test_worker_prioriza_forzada_sobre_automatica_sobre_backlog(tmp_path):
     forzada = crear_post(2, gen_prioridad=2)
     backlog = crear_post(3, "ANALIZADA", analisis={"match_score": 78})
     pipeline = FakePipeline()
-    loop = make_radar(tmp_path, pipeline=pipeline, umbral=70)
+    loop = make_radar(tmp_path, pipeline=pipeline)
     try:
         await loop.wake_generation()
         await esperar_workers(loop)
@@ -53,7 +53,7 @@ async def test_worker_prioriza_forzada_sobre_automatica_sobre_backlog(tmp_path):
 @pytest.mark.asyncio
 async def test_backlog_corre_con_el_radar_detenido(tmp_path):
     ids = [crear_post(i, "ANALIZADA", analisis={"match_score": 78}) for i in (1, 2)]
-    loop = make_radar(tmp_path, umbral=70)
+    loop = make_radar(tmp_path)
     store.update_radar_state(backlog_activo=True)
     try:
         assert not loop.is_running
@@ -69,7 +69,7 @@ async def test_backlog_corre_con_el_radar_detenido(tmp_path):
 async def test_backlog_pausado_no_toma_nada(tmp_path):
     pid = crear_post(1, "ANALIZADA")
     store.update_radar_state(backlog_activo=False)
-    loop = make_radar(tmp_path, umbral=70)
+    loop = make_radar(tmp_path)
     try:
         await loop.wake_generation()
         await esperar_workers(loop)
@@ -85,31 +85,6 @@ def test_backlog_no_retoma_errores_con_dos_intentos():
     reintentable = crear_post(2, "ERROR", error="Falló la generación: prueba", intentos=1, analisis={"match_score": 78})
     crear_post(3, "ERROR", error="Falló el análisis", intentos=1, analisis={"match_score": 78})
     assert [p["id"] for p in store.backlog_pendiente()] == [reintentable]
-
-
-@pytest.mark.asyncio
-async def test_nueva_analizada_en_el_umbral_no_entra_a_ninguna_cola(tmp_path):
-    """score 70 con umbral 70 no supera el umbral: queda ANALIZADA fuera de las colas."""
-    import os
-    from core import colas
-    pid = crear_post(1, "OFERTA")
-    store.update_radar_state(backlog_activo=False)
-    loop = make_radar(tmp_path, umbral=70)
-    loop._analyze_fn = AsyncMock(return_value={"match_score": 70, "puesto": "Analista Funcional"})
-    loop.generate_cv = AsyncMock()
-    try:
-        await loop._analizar(store.get_post(pid))
-        await esperar_workers(loop)
-        # invariante: análisis completa y post queda guardado
-        assert store.get_post(pid)["estado"] in ("ANALIZADA", "GENERANDO", "LISTO")
-        if os.environ.get("INVARIANT_CHECK") == "1":
-            return
-        # defecto: con umbral estricto > 70, score 70 exacto no se encola automáticamente ni entra al backlog
-        assert store.get_post(pid)["estado"] == "ANALIZADA"
-        assert colas.nivel(store.get_post(pid)) is None
-        loop.generate_cv.assert_not_awaited()
-    finally:
-        await finalizar(loop)
 
 
 def test_api_backlog_pausa_y_reanuda(monkeypatch):
@@ -161,7 +136,7 @@ def test_tomar_backlog_revalida_y_no_reinicia_intentos():
 async def test_backlog_falla_dos_veces_y_termina(tmp_path):
     pid = crear_post(1, "ANALIZADA", analisis={"match_score": 78})
     pipeline = FakePipeline(fail_ids={pid})
-    loop = make_radar(tmp_path, pipeline=pipeline, umbral=70)
+    loop = make_radar(tmp_path, pipeline=pipeline)
     try:
         await loop.wake_generation()
         await esperar_workers(loop)
@@ -176,7 +151,7 @@ async def test_backlog_falla_dos_veces_y_termina(tmp_path):
 async def test_resume_despierta_backlog_y_respeta_pausa(tmp_path):
     # De fondo (2 semanas): solo corre con la cola de fondo activa
     pid = crear_post(1, "ANALIZADA", analisis={"match_score": 78}, fecha_rel="16 días")
-    loop = make_radar(tmp_path, umbral=70)
+    loop = make_radar(tmp_path)
     try:
         store.update_radar_state(backlog_activo=False)
         await loop.resume_if_needed()
@@ -200,7 +175,7 @@ def test_ordenes_toleran_null_y_analisis_roto():
 
 @pytest.mark.asyncio
 async def test_prioridades_en_los_pedidos_de_generacion(tmp_path):
-    loop = make_radar(tmp_path, umbral=70)
+    loop = make_radar(tmp_path)
     loop.wake_generation = AsyncMock()
     loop._wake_processing = lambda: None
     manual = crear_post(1, "ANALIZADA")
@@ -221,7 +196,7 @@ async def test_prioridades_en_los_pedidos_de_generacion(tmp_path):
 @pytest.mark.parametrize("mensaje", [None, "", "  ", "Mensaje existente"])
 async def test_automaticos_solo_toma_analizadas_sin_mensaje(tmp_path, mensaje):
     pid = crear_post(1, "ANALIZADA", analisis={"match_score": 90}, email_body=mensaje)
-    loop = make_radar(tmp_path, umbral=70)
+    loop = make_radar(tmp_path)
     loop.wake_generation = AsyncMock()
     loop._emitir_post = AsyncMock()
     aceptado = mensaje != "Mensaje existente"
@@ -240,7 +215,7 @@ async def test_automaticos_solo_toma_analizadas_sin_mensaje(tmp_path, mensaje):
 async def test_automaticos_respeta_pedido_manual_durante_notificacion(tmp_path):
     manual = crear_post(1, "ANALIZADA", analisis={"match_score": 90})
     primero = crear_post(2, "ANALIZADA", analisis={"match_score": 90})
-    loop = make_radar(tmp_path, umbral=70)
+    loop = make_radar(tmp_path)
     loop.wake_generation = AsyncMock()
     notificados = []
 
@@ -265,7 +240,7 @@ async def test_automaticos_respeta_backlog_terminado_durante_notificacion(tmp_pa
     terminado = crear_post(1, "ANALIZADA", analisis={"match_score": 90})
     primero = crear_post(2, "ANALIZADA", analisis={"match_score": 90})
     pipeline = FakePipeline()
-    loop = make_radar(tmp_path, umbral=70, pipeline=pipeline)
+    loop = make_radar(tmp_path, pipeline=pipeline)
     emitir = loop._emitir_post
     intercalado = False
     mensaje = None
@@ -310,7 +285,7 @@ async def test_pausa_no_interrumpe_el_actual_y_no_toma_el_siguiente(tmp_path):
     p2 = crear_post(2, "ANALIZADA", analisis={"match_score": 80}, fecha_rel="16 días")
     gate = asyncio.Event()
     pipeline = FakePipeline(gate=gate)
-    loop = make_radar(tmp_path, pipeline=pipeline, umbral=70)
+    loop = make_radar(tmp_path, pipeline=pipeline)
     try:
         await loop.wake_generation()
         await asyncio.wait_for(pipeline.started.wait(), WORKER_TIMEOUT)
@@ -337,7 +312,7 @@ def test_siguiente_generacion_salta_toma_perdida(tmp_path, monkeypatch):
         return tomar(pid, nivel)
 
     monkeypatch.setattr(store, "tomar_candidata", competir)
-    elegido = make_radar(tmp_path, umbral=70)._siguiente_generacion()
+    elegido = make_radar(tmp_path)._siguiente_generacion()
     assert elegido["id"] == p2 and elegido["estado"] == "GENERANDO"
     assert elegido["gen_prioridad"] == radar.PRIORIDAD_AUTO == 1
 
@@ -347,7 +322,7 @@ async def test_resumen_mantiene_actual_si_llega_una_forzada(tmp_path):
     actual = crear_post(1, "ANALIZADA", analisis={"match_score": 78})
     gate = asyncio.Event()
     pipeline = FakePipeline(gate=gate)
-    loop = make_radar(tmp_path, pipeline=pipeline, umbral=70)
+    loop = make_radar(tmp_path, pipeline=pipeline)
     try:
         await loop.wake_generation()
         await asyncio.wait_for(pipeline.started.wait(), WORKER_TIMEOUT)

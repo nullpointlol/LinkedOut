@@ -81,12 +81,12 @@ def test_scores_base_sin_brechas():
 ])
 def test_no_apto_fuera_de_ambas_colas_y_forzado(grupo, dias, score):
     p = post(grupo=grupo, dias=dias, score=score)
-    esperado = None if score <= 70 else colas.PRIORITARIA if grupo in ("a", "b") and dias <= 14 else colas.FONDO
+    esperado = colas.PRIORITARIA if grupo in ("a", "b") and dias <= 14 else colas.FONDO  # el puntaje no cuenta
     assert colas.nivel(p, AHORA) == esperado  # invariante: niveles base, test_colas_dinamicas.
     for vacio in (None, {}, {"motivos": []}):
         p["analisis"]["no_apto"] = vacio
         assert colas.nivel(p, AHORA) == esperado  # invariante: sin motivos no excluir de más.
-        assert elegible_automatico(p) == (score > 70)  # invariante: umbral base estricto.
+        assert elegible_automatico(p) is True  # sin motivos, apta
     p["analisis"]["no_apto"] = sello()
     original = copy.deepcopy(p)
     armadas = colas.armar_colas([p], AHORA)

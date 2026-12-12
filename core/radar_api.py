@@ -235,7 +235,6 @@ async def _solo_pc_o_emparejado(request: Request) -> None:
 # ----------------------------------------------------------------- modelos de entrada
 
 class ConfigIn(BaseModel):
-    umbral_match: Optional[int] = Field(default=None, ge=0, le=100)
     modo_serie: Optional[bool] = None
 
 
@@ -986,16 +985,13 @@ def build_radar_router(get_radar: Callable[[], Any]) -> APIRouter:
 
     @router.get("/limpieza")
     async def radar_limpieza_candidatas():
-        """Cuántas ofertas viejas borraría la limpieza con la afinidad mínima vigente."""
-        umbral = radar_store.get_radar_state()["umbral_match"]
-        return {**await asyncio.to_thread(radar_store.candidatas_limpieza, umbral),
-                "umbral": umbral, "dias": radar_store.DIAS_LIMPIEZA}
+        """Cuántas ofertas viejas borraría la limpieza."""
+        return {**await asyncio.to_thread(radar_store.candidatas_limpieza), "dias": radar_store.DIAS_LIMPIEZA}
 
     @router.post("/limpieza")
     async def radar_limpieza():
-        """Borra las ofertas viejas con afinidad baja (backup antes) y compacta la base."""
-        umbral = radar_store.get_radar_state()["umbral_match"]
-        resultado = await asyncio.to_thread(radar_store.limpiar_viejas, umbral)
+        """Borra las ofertas viejas sin CV en camino (backup antes) y compacta la base."""
+        resultado = await asyncio.to_thread(radar_store.limpiar_viejas)
         logger.info("[Radar] Limpieza de ofertas viejas: %s borradas, backup %s",
                     resultado["borradas"], resultado["backup"])
         return resultado
@@ -1052,14 +1048,9 @@ def build_radar_router(get_radar: Callable[[], Any]) -> APIRouter:
     async def radar_config(payload: ConfigIn, radar: Any = Depends(radar_dep)):
         from .bridge import configurar_modo_serie
 
-        if payload.umbral_match is not None:
-            radar_store.update_radar_state(umbral_match=payload.umbral_match)
         if payload.modo_serie is not None:
             configurar_modo_serie(payload.modo_serie)
         await _notificar(radar)
-        # Conservar el flujo legacy sólo cuando se modifica su configuración.
-        if payload.umbral_match is not None:
-            await radar.generar_automaticos()
         return _status(get_radar())
 
     # ---------------------------------------------------------- revisión pendiente

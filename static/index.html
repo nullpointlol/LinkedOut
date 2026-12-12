@@ -549,8 +549,6 @@
         </div>
       </div>
       <div class="opbar-fin">
-        <label data-solo-radar for="radarUmbralInput" class="label" title="Afinidad mínima (0 a 100): las ofertas analizadas que la superan generan su CV solas">Afinidad mínima</label>
-        <input data-solo-radar id="radarUmbralInput" type="number" min="0" max="100" step="1" value="60" class="input input-num" />
         <button type="button" id="radarAprobarTodosBtn" disabled title="Aprobar y enviar todos los mails listos" class="btn btn-primary">Aprobar listos · 0</button>
       </div>
     </div>
@@ -622,17 +620,17 @@
             <button type="button" id="radarFiltrosBtn" class="btn btn-sm" aria-expanded="false" aria-controls="radarFiltrosPanel"><svg class="ico" aria-hidden="true"><use href="/static/iconos.svg#funnel"></use></svg>Filtros<span id="radarFiltrosCuenta" class="count" hidden>0</span></button>
           </div>
           <div id="radarFiltros" class="menu-estados" role="group" aria-label="Estado de las ofertas" hidden>
-            <button type="button" data-estado="RELEVANTES" title="Ofertas (analizadas o por analizar), sin las descartadas" aria-pressed="false">Relevantes <span class="n" data-count>0</span></button>
+            <button type="button" data-estado="RELEVANTES" title="Ofertas en curso o con CV, sin las ignoradas ni descartadas" aria-pressed="false">Relevantes <span class="n" data-count>0</span></button>
             <button type="button" data-estado="PENDIENTES" title="Todavía sin primer filtro: no se sabe si es oferta ni si encaja" aria-pressed="false">Sin clasificar <span class="n" data-count>0</span></button>
             <button type="button" data-estado="PRESELECCION" title="Pasaron el primer filtro (sí o quizás) y esperan el análisis completo" aria-pressed="false">Preseleccionadas <span class="n" data-count>0</span></button>
-            <button type="button" data-estado="ANALIZADA" title="Analizadas completas con afinidad menor al umbral" aria-pressed="false">Bajo el umbral <span class="n" data-count>0</span></button>
-            <button type="button" data-estado="LISTO" aria-pressed="true">Listas <span class="n" data-count>0</span></button>
-            <button type="button" data-estado="GENERANDO" aria-pressed="false">Generando <span class="n" data-count>0</span></button>
-            <button type="button" data-estado="ENVIADO" aria-pressed="false">Enviadas <span class="n" data-count>0</span></button>
-            <button type="button" data-estado="DESCARTADO" aria-pressed="false">Descartadas <span class="n" data-count>0</span></button>
-            <button type="button" data-estado="ERROR" aria-pressed="false">Con error <span class="n" data-count>0</span></button>
-            <button type="button" data-estado="TODOS" aria-pressed="false">Todas <span class="n" data-count>0</span></button>
-            <button type="button" data-estado="IGNORADA" title="Temporal: publicadas hace 1 mes o más. Se guardan para validar la antigüedad; no se analizan ni se cuentan en los demás filtros" aria-pressed="false">Ignoradas <span class="n" data-count>0</span></button>
+            <button type="button" data-estado="ANALIZADA" title="Pasaron el análisis completo sin nada que te descarte: esperan su CV" aria-pressed="false">Esperan CV <span class="n" data-count>0</span></button>
+            <button type="button" data-estado="GENERANDO" title="Se está generando el CV" aria-pressed="false">Generando <span class="n" data-count>0</span></button>
+            <button type="button" data-estado="LISTO" title="CV y mail listos para revisar y enviar" aria-pressed="true">Listas <span class="n" data-count>0</span></button>
+            <button type="button" data-estado="ENVIADO" title="Ya enviadas" aria-pressed="false">Enviadas <span class="n" data-count>0</span></button>
+            <button type="button" data-estado="IGNORADA" title="No van: no es una oferta, algo te descarta o es muy vieja (el motivo está en cada una)" aria-pressed="false">Ignoradas <span class="n" data-count>0</span></button>
+            <button type="button" data-estado="DESCARTADO" title="Del exterior sin aceptar tu país, o descartadas a mano" aria-pressed="false">Descartadas <span class="n" data-count>0</span></button>
+            <button type="button" data-estado="ERROR" title="Algo falló: el motivo está en cada una" aria-pressed="false">Con error <span class="n" data-count>0</span></button>
+            <button type="button" data-estado="TODOS" title="Todas las ofertas" aria-pressed="false">Todas <span class="n" data-count>0</span></button>
           </div>
           <div id="radarFiltrosPanel" class="filtros-panel" hidden>
             <div class="filtros-grupo">
@@ -650,13 +648,6 @@
               <button type="button" data-canal="EMAIL" aria-pressed="false">Con mail</button>
               <button type="button" data-canal="ENLACE" aria-pressed="false">Solo enlace</button>
               </div>
-            </div>
-            <div class="filtros-grupo">
-              <label class="label" for="radarOrden">Orden</label>
-              <select id="radarOrden" class="select select-sm">
-                <option value="match" selected>Mayor afinidad</option>
-                <option value="recientes">Más recientes</option>
-              </select>
             </div>
             <div class="filtros-grupo">
               <span class="label">Otras</span>

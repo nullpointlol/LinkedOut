@@ -57,9 +57,8 @@ def test_afinidad_70_punto_uno_entra():
     assert [p["id"] for p in store.backlog_pendiente()] == [pid]
 
 
-@pytest.mark.parametrize("score", [70, 40, None, "ilegible", [], {}, "NaN", "Infinity"])
-def test_afinidad_insuficiente_o_ilegible_no_entra(score):
-    crear(1, analisis={"match_score": score})
+def test_no_apta_no_entra():
+    crear(1, analisis={"no_apto": {"motivos": [{"requisito": "x"}]}})
     assert store.backlog_pendiente() == []
 
 
@@ -90,19 +89,19 @@ def test_limites_de_ventana_y_zonas_horarias(fecha):
     assert [p["id"] for p in store.backlog_pendiente()] == [pid]
 
 
-def test_conserva_orden_por_afinidad_y_cerradas_al_final():
+def test_orden_de_llegada_y_cerradas_fuera():
     import os
-    menor = crear(1, analisis={"match_score": 80})
-    mayor = crear(2, analisis={"match_score": 90})
+    primera = crear(1, analisis={"match_score": 80})
+    segunda = crear(2, analisis={"match_score": 90})
     cerrada = crear(3, analisis={"match_score": 95, "oferta_cerrada": True})
     pendientes = [p["id"] for p in store.backlog_pendiente()]
-    # invariante: las ofertas abiertas se ordenan por afinidad descendente
-    assert pendientes[:2] == [mayor, menor]
+    # invariante: las ofertas abiertas van por orden de llegada; el puntaje no cuenta
+    assert pendientes[:2] == [primera, segunda]
     if os.environ.get("INVARIANT_CHECK") == "1":
         return
     # defecto: con elegibilidad unificada las ofertas cerradas no entran al backlog
     assert cerrada not in pendientes
-    assert pendientes == [mayor, menor]
+    assert pendientes == [primera, segunda]
 
 
 def test_conserva_exclusiones_de_elegibilidad():

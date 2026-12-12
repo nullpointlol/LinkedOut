@@ -919,12 +919,11 @@ async def test_503_cli_no_es_cuota(monkeypatch, tmp_path):
 @pytest.mark.asyncio
 async def test_config_parcial_persistente(monkeypatch, tmp_path):
     """PATCH /api/radar/config vincula admisión activa 1/2, mide efecto físico y recupera capacidad."""
-    # invariante: base status responde 200 y contiene umbral_match
+    # invariante: base status responde 200
     client = TestClient(server.app)
     r_inv = client.get("/api/radar/status")
     assert r_inv.status_code == 200
     st_inv = r_inv.json()
-    assert "umbral_match" in st_inv
     assert "generacion_pausada" in st_inv
 
     if os.environ.get("INVARIANT_CHECK") == "1":
@@ -939,7 +938,6 @@ async def test_config_parcial_persistente(monkeypatch, tmp_path):
         generacion_pausada=True,
         analisis_pausado=True,
         envios_pausados=True,
-        umbral_match=75,
         desired_running=True,
     )
 
@@ -948,7 +946,6 @@ async def test_config_parcial_persistente(monkeypatch, tmp_path):
     assert r_patch.status_code == 200, f"PATCH debe responder 200, obtenido {r_patch.status_code}"
     st_patch = r_patch.json()
     assert st_patch.get("modo_serie") is True, "status debe incluir modo_serie: True"
-    assert st_patch.get("umbral_match") == 75, "PATCH parcial no debe pisar umbral_match"
 
     # I2: Todas las pausas se respetan intactas
     assert st_patch.get("generacion_pausada") is True, "I2: generacion_pausada debe permanecer True"
@@ -1072,10 +1069,6 @@ async def test_config_parcial_persistente(monkeypatch, tmp_path):
     historial = proc_data["agy"].get("historial", [])
     assert any(ev.get("motivo") == "Modo serie activado" for ev in historial)
     assert any(ev.get("motivo") == "Modo serie desactivado" for ev in historial)
-
-    # PATCH con umbral_match inválido debe rechazar con 422
-    r_invalido = client.patch("/api/radar/config", json={"umbral_match": 150})
-    assert r_invalido.status_code == 422
 
 
 def test_historial_y_control_serie(monkeypatch, tmp_path):

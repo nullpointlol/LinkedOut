@@ -84,7 +84,6 @@ def test_sin_lecturas_no_hay_resultados():
 
 
 def test_promedios_por_lectura():
-    radar_store.update_radar_state(umbral_match=70)
     _post("urn:li:activity:1", "ANALIZADA", score=80)   # oferta y match
     _post("urn:li:activity:5", "DESCARTADO")             # descartada por el clasificador
     _post("urn:li:activity:7", "OFERTA", score=None)     # oferta todavía sin analizar
@@ -121,13 +120,11 @@ def test_sin_resultados_cuenta_como_cero_y_la_cuenta_2_cuenta():
     assert r["q"]["lecturas"] == 2 and r["q"]["promedio"]["leidos"] == 5.0
 
 
-def test_matches_usan_el_umbral_configurado():
+def test_matches_son_las_aptas_o_con_cv():
     _post("urn:li:activity:1", "LISTO", score=80)
-    _lectura(destinos={"urn:li:activity:1": "guardado"})
-    radar_store.update_radar_state(umbral_match=70)
-    assert resultados_por_consulta(["q"])["q"]["promedio"]["matches"] == 1.0
-    radar_store.update_radar_state(umbral_match=90)
-    assert resultados_por_consulta(["q"])["q"]["promedio"]["matches"] == 0.0
+    _post("urn:li:activity:2", "ANALIZADA", score=10)
+    _lectura(destinos={"urn:li:activity:1": "guardado", "urn:li:activity:2": "guardado"})
+    assert resultados_por_consulta(["q"])["q"]["promedio"]["matches"] == 2.0
 
 
 def test_con_mail_desconocido_no_aparece_y_se_promedia_sobre_lo_conocido():

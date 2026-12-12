@@ -207,11 +207,11 @@ def test_status_con_metodo_invalido_da_405(client):
 
 
 def test_status_refleja_el_estado_sembrado_y_no_toca_la_base(client):
-    _sql("UPDATE radar_state SET umbral_match = 63, envios_pausados = 1, tope_envios_dia = 17 WHERE id = 1")
+    _sql("UPDATE radar_state SET envios_pausados = 1, tope_envios_dia = 17 WHERE id = 1")
     _sembrar_revision()
     antes = _foto()
     data = client.get("/api/radar/status").json()
-    assert (data["umbral_match"], data["envios_pausados"], data["tope_envios_dia"]) == (63, True, 17)
+    assert (data["envios_pausados"], data["tope_envios_dia"]) == (True, 17)
     assert data["revision_pendientes"] == 1
     assert _foto() == antes
 

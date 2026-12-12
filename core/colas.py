@@ -2,24 +2,23 @@
 
 Todo se analiza primero; una oferta elegible queda ANALIZADA con su lugar calculado y recién se toma
 cuando el generador queda libre. El orden se recalcula en cada turno, así que una oferta mejor (más
-reciente, con email, mejor rol o más score) pasa adelante sola mientras la otra no empezó.
+reciente, con email o mejor rol) pasa adelante sola mientras la otra no empezó.
 
-Solo entra lo que supera el umbral de afinidad del panel (`prioridades.supera_umbral`), salvo lo forzado a mano.
+Solo entra lo apto para CV (`prioridades.apta_para_cv`: nada la descarta), salvo lo forzado a mano.
 - Prioritaria: lo forzado a mano, o elegible de grupo de rol a o b publicada hace DIAS_PRIORITARIA días o menos.
-  Orden: forzada → más reciente (por día) → email antes que link → grupo a antes que b → score.
-- De fondo: lo demás que supera el umbral; solo corre sin prioritarias y con la cola de fondo activa.
-  Orden: elegibles (más reciente → email → score) y al final cerradas o con captura incompleta.
+  Orden: forzada → más reciente (por día) → email antes que link → grupo a antes que b.
+- De fondo: lo demás apto; solo corre sin prioritarias y con la cola de fondo activa.
+  Orden: elegibles (más reciente → email) y al final cerradas o con captura incompleta.
 
 La antigüedad es la de publicación: `created_at` (cuándo lo leyó el Radar) menos `fecha_rel`
 («3 h», «2 días», «1 sem») que mostraba LinkedIn en ese momento.
 Un análisis no_apto con motivos queda fuera de ambas colas, salvo que se fuerce a mano.
 """
-import math
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-from core.prioridades import (aviso_util, elegible_automatico, grupo_rol, memo_captura, puesto_util, supera_umbral,
+from core.prioridades import (aviso_util, apta_para_cv, elegible_automatico, grupo_rol, memo_captura, puesto_util,
                                tiene_email)
 
 DIAS_PRIORITARIA = 14  # (antes 5)
@@ -92,15 +91,6 @@ def es_forzada(post: Dict[str, Any]) -> bool:
     return post.get("gen_prioridad") == 2 or post.get("fuente") == "manual"
 
 
-def _score(post: Dict[str, Any]) -> float:
-    analisis = post.get("analisis") if isinstance(post.get("analisis"), dict) else {}
-    try:
-        valor = float(analisis.get("match_score"))
-    except (TypeError, ValueError):
-        return 0.0
-    return valor if math.isfinite(valor) else 0.0
-
-
 def _canal_ord(post: Dict[str, Any]) -> int:
     if tiene_email(post):
         return 0
@@ -110,17 +100,17 @@ def _canal_ord(post: Dict[str, Any]) -> int:
     return 2
 
 
-def nivel(post: Dict[str, Any], ahora: Optional[datetime] = None, umbral: Optional[float] = None) -> Optional[str]:
-    """PRIORITARIA o FONDO; no_apto o sin superar el umbral queda fuera de ambas salvo fuerza manual."""
+def nivel(post: Dict[str, Any], ahora: Optional[datetime] = None) -> Optional[str]:
+    """PRIORITARIA o FONDO; lo que no es apto para CV queda fuera de ambas salvo fuerza manual."""
     if es_forzada(post):
         return PRIORITARIA
     analisis = post.get("analisis") if isinstance(post.get("analisis"), dict) else {}
     no_apto = analisis.get("no_apto")
     if isinstance(no_apto, dict) and no_apto.get("motivos"):
         return None
-    if not supera_umbral(post, umbral):
+    if not apta_para_cv(post):
         return None
-    if elegible_automatico(post, umbral) and grupo_rol(post) in ("a", "b"):
+    if elegible_automatico(post) and grupo_rol(post) in ("a", "b"):
         edad = edad_dias(post, ahora)
         if edad is not None and edad <= DIAS_PRIORITARIA:
             return PRIORITARIA
@@ -138,12 +128,12 @@ def clave(post: Dict[str, Any], tier: str, ahora: Optional[datetime] = None) -> 
     dia = int(edad) if edad is not None else 10 ** 6
     if tier == PRIORITARIA:
         rol = grupo_rol(post)
-        return (0 if es_forzada(post) else 1, dia, _canal_ord(post), rol, -_score(post), int(post["id"]))
+        return (0 if es_forzada(post) else 1, dia, _canal_ord(post), rol, int(post["id"]))
     if _con_problema(post):
-        return (2, -_score(post), dia, _canal_ord(post), int(post["id"]))
+        return (2, dia, _canal_ord(post), int(post["id"]))
     if elegible_automatico(post):
-        return (0, dia, _canal_ord(post), -_score(post), int(post["id"]))
-    return (1, -_score(post), dia, _canal_ord(post), int(post["id"]))
+        return (0, dia, _canal_ord(post), int(post["id"]))
+    return (1, dia, _canal_ord(post), int(post["id"]))
 
 
 def armar_colas(posts: List[Dict[str, Any]], ahora: Optional[datetime] = None) -> Dict[str, List[Dict[str, Any]]]:
@@ -174,7 +164,6 @@ def describir(post: Dict[str, Any], tier: str, posicion: int, ahora: Optional[da
         "canal": ("email", "link", "otro")[canal],
         "grupo": grupo_rol(post),
         "edad_dias": round(edad, 3) if edad is not None else None,
-        "score": _score(post),
         "forzada": es_forzada(post),
     }
 

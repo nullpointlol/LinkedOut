@@ -37,13 +37,6 @@ def _norm(el):
 # ------------------------------------------------------------------ textos
 
 
-def test_umbral_pasa_a_afinidad_minima():
-    soup = _soup()
-    label = soup.find("label", attrs={"for": "radarUmbralInput"})
-    assert label is not None and _norm(label) == "Afinidad mínima"
-    assert soup.find(id="radarUmbralInput") is not None  # mismo id: radar.js lo sigue usando
-
-
 def test_cv_y_formato_sin_xyz():
     soup = _soup()
     assert _norm(soup.find(id="rightTab-cv")) == "CV"
@@ -85,7 +78,6 @@ def test_js_sin_jerga_en_mensajes():
     for ruta in (APP_JS, RADAR_JS):
         js = ruta.read_text(encoding="utf-8")
         assert "El umbral debe ser" not in js
-    assert "La afinidad mínima debe ser un entero entre 0 y 100." in RADAR_JS.read_text(encoding="utf-8")
 
 
 # ------------------------------------------------------------------ Ajustes

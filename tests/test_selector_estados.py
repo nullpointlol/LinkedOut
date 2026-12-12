@@ -17,9 +17,8 @@ from tests.test_ui_navegador import _abrir, _sembrar_radar, navegador, portal  #
 pytestmark = [pytest.mark.ui, pytest.mark.timeout(240)]
 
 ESTADOS = [("RELEVANTES", "Relevantes"), ("PENDIENTES", "Sin clasificar"), ("PRESELECCION", "Preseleccionadas"),
-           ("ANALIZADA", "Bajo el umbral"),
-           ("LISTO", "Listas"), ("GENERANDO", "Generando"), ("ENVIADO", "Enviadas"), ("DESCARTADO", "Descartadas"),
-           ("ERROR", "Con error"), ("TODOS", "Todas"), ("IGNORADA", "Ignoradas")]
+           ("ANALIZADA", "Esperan CV"), ("GENERANDO", "Generando"), ("LISTO", "Listas"), ("ENVIADO", "Enviadas"),
+           ("IGNORADA", "Ignoradas"), ("DESCARTADO", "Descartadas"), ("ERROR", "Con error"), ("TODOS", "Todas")]
 
 MEDIR_LINEA = """() => {
   const sel = document.getElementById('radarEstadoBtn'), fil = document.getElementById('radarFiltrosBtn'),
@@ -99,11 +98,11 @@ def test_menu_con_teclado(navegador, portal):  # noqa: F811
         assert page.evaluate(enfocado) == "LISTO"  # abre sobre el estado activo (el inicial: «Listas»)
         page.keyboard.press("ArrowDown")
         page.keyboard.press("ArrowDown")
-        assert page.evaluate(enfocado) == "ENVIADO"
-        page.keyboard.press("ArrowUp")
-        assert page.evaluate(enfocado) == "GENERANDO"
-        page.keyboard.press("End")
         assert page.evaluate(enfocado) == "IGNORADA"
+        page.keyboard.press("ArrowUp")
+        assert page.evaluate(enfocado) == "ENVIADO"
+        page.keyboard.press("End")
+        assert page.evaluate(enfocado) == "TODOS"
         page.keyboard.press("ArrowDown")  # da la vuelta
         assert page.evaluate(enfocado) == "RELEVANTES"
         page.keyboard.press("Home")

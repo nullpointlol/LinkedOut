@@ -83,7 +83,7 @@ FUENTES_NO_LINKEDIN = (FUENTE_MANUAL, *FUENTES_PORTALES)
 _AHORA_SQL = "strftime('%Y-%m-%d %H:%M:%f', 'now')"
 
 _STATE_COLUMNS = {
-    "desired_running", "estado", "estado_detalle", "next_cycle_at", "umbral_match",
+    "desired_running", "estado", "estado_detalle", "next_cycle_at",
     "tope_posts_dia", "tope_envios_dia", "contadores_dia", "fecha_contadores",
     "ciclos_vacios_consecutivos", "envios_pausados", "backlog_activo", "generacion_pausada", "analisis_pausado",
     "clasificacion_pausada", "modo_serie", "agy_serie_hasta", "agy_historial", "feed_activo", "busquedas_activas", "ronda_leidas",
@@ -203,7 +203,6 @@ def init_radar_tables(conn: sqlite3.Connection) -> None:
             estado TEXT DEFAULT 'DETENIDO',
             estado_detalle TEXT DEFAULT '',
             next_cycle_at TIMESTAMP,
-            umbral_match INTEGER DEFAULT 70,
             tope_posts_dia INTEGER DEFAULT 600,
             tope_envios_dia INTEGER DEFAULT 40,
             contadores_dia TEXT DEFAULT '{}',
@@ -361,7 +360,8 @@ def lecturas_productivas(consultas: Iterable[str], db_path: Optional[Path] = Non
 
 
 def estados_por_urn(urns: Iterable[str], db_path: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
-    """{urn: {estado, clasificado, match_score}} de los posts que siguen en la base."""
+    """{urn: {estado, clasificado, apta}} de los posts que siguen en la base."""
+    from core.prioridades import apta_para_cv  # diferido: prioridades lee este módulo
     lista = list(dict.fromkeys(u for u in urns if isinstance(u, str) and u))
     conn = _connect(db_path)
     try:
@@ -378,7 +378,7 @@ def estados_por_urn(urns: Iterable[str], db_path: Optional[Path] = None) -> Dict
                     analisis = {}
                 resultado[urn] = {
                     "estado": estado, "clasificado": bool(triage),
-                    "match_score": analisis.get("match_score") if isinstance(analisis, dict) else None,
+                    "apta": apta_para_cv({"analisis": analisis}),
                 }
         return resultado
     finally:
@@ -873,8 +873,7 @@ def tomar_automatico(post_id: int, db_path: Optional[Path] = None, *, gen_priori
             post = _post_row_to_dict(fila)
             if post.get("estado") != "ANALIZADA":
                 return False
-            umbral = conn.execute("SELECT umbral_match FROM radar_state WHERE id = 1").fetchone()[0]
-            if gen_prioridad != 2 and not elegible_automatico(post, umbral):
+            if gen_prioridad != 2 and not elegible_automatico(post):
                 return False
             cursor = conn.execute(
                 "UPDATE linkedin_posts SET estado = 'GENERANDO', prioridad = 0, "
@@ -898,7 +897,7 @@ def tomar_backlog(post_id: int, db_path: Optional[Path] = None) -> bool:
         with conn:
             conn.execute("BEGIN IMMEDIATE")
             estado = conn.execute(
-                "SELECT generacion_pausada, backlog_activo, umbral_match FROM radar_state WHERE id = 1"
+                "SELECT generacion_pausada, backlog_activo FROM radar_state WHERE id = 1"
             ).fetchone()
             if estado["generacion_pausada"] or not estado["backlog_activo"]:
                 return False
@@ -906,7 +905,7 @@ def tomar_backlog(post_id: int, db_path: Optional[Path] = None) -> bool:
             if not fila:
                 return False
             post = _post_row_to_dict(fila)
-            if not elegible_automatico(post, estado["umbral_match"]):  # en esta transacción: otra conexión se trabaría
+            if not elegible_automatico(post):  # en esta transacción: otra conexión se trabaría
                 return False
             try:
                 creada = datetime.fromisoformat(post.get("created_at"))
@@ -930,7 +929,7 @@ def tomar_backlog(post_id: int, db_path: Optional[Path] = None) -> bool:
 
 def candidatas_cola(db_path: Optional[Path] = None) -> List[dict]:
     """Ofertas que esperan CV en las colas dinámicas (`core.colas`): toda ANALIZADA sin mensaje y los
-    errores de generación reintentables, sin umbral (a la de fondo entra todo lo que no
+    errores de generación reintentables (a la de fondo entra todo lo que no
     es prioritario). Sin orden: lo calcula `colas.armar_colas` en cada turno."""
     columnas, filas = filas_cola(db_path)
     return [fila_a_post(columnas, f) for f in filas]
@@ -964,14 +963,14 @@ def tomar_candidata(post_id: int, nivel: str, db_path: Optional[Path] = None) ->
         with conn:
             conn.execute("BEGIN IMMEDIATE")
             estado = conn.execute(
-                "SELECT generacion_pausada, backlog_activo, umbral_match FROM radar_state WHERE id = 1"
+                "SELECT generacion_pausada, backlog_activo FROM radar_state WHERE id = 1"
             ).fetchone()
             if estado is None or estado["generacion_pausada"]:
                 return False
             if nivel == colas.FONDO and not estado["backlog_activo"]:
                 return False
             fila = conn.execute("SELECT * FROM linkedin_posts WHERE id = ?", (post_id,)).fetchone()
-            if not fila or colas.nivel(_post_row_to_dict(fila), umbral=estado["umbral_match"]) != nivel:
+            if not fila or colas.nivel(_post_row_to_dict(fila)) != nivel:
                 return False
             prioridad = 1 if nivel == colas.PRIORITARIA else 0
             cursor = conn.execute(
@@ -1476,24 +1475,22 @@ ESTADOS_LIMPIABLES = ("ANALIZADA", "DESCARTADO", "IGNORADA")
 _LOTE_LIMPIEZA = 500
 
 
-def _afinidad(analisis: Any) -> Optional[float]:
-    try:
-        valor = json.loads(analisis).get("match_score") if analisis else None
-        return float(valor) if valor is not None else None
-    except (TypeError, ValueError, AttributeError):
-        return None
-
-
-def _candidatas(conn: sqlite3.Connection, umbral: float) -> List[Tuple[int, str, Optional[int]]]:
+def _candidatas(conn: sqlite3.Connection) -> List[Tuple[int, str, Optional[int]]]:
+    """Viejas sin CV en camino: descartadas, ignoradas y analizadas que algo descarta (las aptas esperan su CV)."""
+    from core.prioridades import apta_para_cv  # diferido: prioridades lee este módulo
     marcas = ",".join("?" * len(ESTADOS_LIMPIABLES))
     filas = conn.execute(
         f"SELECT id, estado, analisis, postulacion_id FROM linkedin_posts WHERE estado IN ({marcas}) "
         "AND created_at < datetime('now', ?)", (*ESTADOS_LIMPIABLES, f"-{DIAS_LIMPIEZA} days"))
     resultado = []
     for post_id, estado, analisis, postulacion_id in filas:
-        afinidad = _afinidad(analisis)
-        if afinidad is None or afinidad < umbral:
-            resultado.append((post_id, estado, postulacion_id))
+        try:
+            datos = json.loads(analisis) if analisis else None
+        except (TypeError, ValueError):
+            datos = None
+        if estado == "ANALIZADA" and apta_para_cv({"analisis": datos}):
+            continue
+        resultado.append((post_id, estado, postulacion_id))
     return resultado
 
 
@@ -1504,11 +1501,11 @@ def _por_estado(candidatas: Sequence[Tuple[int, str, Optional[int]]]) -> Dict[st
     return conteo
 
 
-def candidatas_limpieza(umbral: float, db_path: Optional[Path] = None) -> Dict[str, Any]:
-    """Cuántas ofertas borraría la limpieza con la afinidad mínima `umbral`: {total, por_estado}."""
+def candidatas_limpieza(db_path: Optional[Path] = None) -> Dict[str, Any]:
+    """Cuántas ofertas borraría la limpieza: {total, por_estado}."""
     conn = _connect(db_path)
     try:
-        candidatas = _candidatas(conn, umbral)
+        candidatas = _candidatas(conn)
     finally:
         conn.close()
     return {"total": len(candidatas), "por_estado": _por_estado(candidatas)}
@@ -1542,13 +1539,13 @@ def _backup_base(archivo: Path) -> str:
     return str(destino)
 
 
-def limpiar_viejas(umbral: float, db_path: Optional[Path] = None) -> Dict[str, Any]:
+def limpiar_viejas(db_path: Optional[Path] = None) -> Dict[str, Any]:
     """Borra las candidatas de la limpieza y sus postulaciones, previo backup; después compacta la base.
     Si el backup falla, no borra nada. Sin candidatas, no hace nada."""
     archivo = _archivo_base(db_path)
     conn = _connect(db_path)
     try:
-        candidatas = _candidatas(conn, umbral)
+        candidatas = _candidatas(conn)
         if not candidatas:
             return {"borradas": 0, "postulaciones": 0, "por_estado": {}, "backup": None,
                     "mb_antes": _megas(archivo), "mb_despues": _megas(archivo)}
@@ -1633,22 +1630,6 @@ def _reset_counters_if_new_day(conn: sqlite3.Connection) -> None:
 
 
 # Umbral del panel por base: se lee una vez y se renueva cuando `update_radar_state` lo cambia
-_UMBRAL_CACHE: Dict[str, float] = {}
-
-
-def umbral_afinidad(db_path: Optional[Path] = None) -> float:
-    """El umbral de afinidad del panel (solo lectura, en memoria)."""
-    clave = str(db_path or database.DB_PATH)
-    if clave in _UMBRAL_CACHE:
-        return _UMBRAL_CACHE[clave]
-    conn = _connect(db_path)
-    try:
-        fila = conn.execute("SELECT umbral_match FROM radar_state WHERE id = 1").fetchone()
-    finally:
-        conn.close()
-    valor = float(fila[0]) if fila and fila[0] is not None else float(get_radar_state(db_path)["umbral_match"])
-    _UMBRAL_CACHE[clave] = valor
-    return valor
 
 
 def get_radar_state(db_path: Optional[Path] = None) -> Dict[str, Any]:
@@ -1674,8 +1655,6 @@ def update_radar_state(*, db_path: Optional[Path] = None, **fields: Any) -> None
         raise ValueError(f"Columnas desconocidas en radar_state: {sorted(unknown)}")
     if not fields:
         return
-    if "umbral_match" in fields:
-        _UMBRAL_CACHE.pop(str(db_path or database.DB_PATH), None)
     sets = []
     values: List[Any] = []
     for key, value in fields.items():
@@ -1811,7 +1790,7 @@ def buscar_posts(consulta: str, db_path: Optional[Path] = None) -> List[Dict[str
         cabecera = _plano(" ".join(str(x or "") for x in (puesto, empresa, fila["autor"], fila["cargo_autor"])))
         resultados.append({
             "id": fila["id"], "estado": fila["estado"], "fuente": fila["fuente"], "created_at": fila["created_at"],
-            "puesto": puesto, "empresa": empresa, "afinidad": analisis.get("match_score"),
+            "puesto": puesto, "empresa": empresa,
             "_titulo": all(p in cabecera for p in palabras)})
     # Primero lo que coincide en puesto, empresa o reclutador; después lo que solo lo nombra en el texto
     resultados.sort(key=lambda r: (not r["_titulo"], -r["id"]))

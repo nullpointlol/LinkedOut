@@ -148,8 +148,8 @@ global.fetch = async (url, opts) => {
 };
 global.setTimeout = () => 0;
 global.clearTimeout = () => {};
-[[1, 90], [2, 80], [3, 70], [4, 60]].forEach(([id, match]) => {
-  const p = { ...LISTO, id, match_score: match, aprobado_at: null };
+[1, 2, 3, 4].forEach((id) => {
+  const p = { ...LISTO, id, aprobado_at: null };
   db.set(id, p); T.S.posts.set(id, { ...p });
 });
 db.set(4, { ...db.get(4), estado: 'ANALIZADA' });  // fuera del filtro: no es «la siguiente visible»
@@ -169,7 +169,7 @@ def test_descartar_selecciona_la_siguiente_visible_y_si_era_la_ultima_la_anterio
   await descartarConfirmado();
   await espera();
   const trasDescartarLaDelMedio = T.S.selId;
-  await descartarConfirmado();  // la 3 es la última visible (1, 3): vuelve a la anterior
+  await descartarConfirmado();  // la 1 es la última visible (3, 1): vuelve a la anterior
   await espera();
   const trasDescartarLaUltima = T.S.selId;
   const detalle = T.S.detalle && T.S.detalle.id;
@@ -177,10 +177,10 @@ def test_descartar_selecciona_la_siguiente_visible_y_si_era_la_ultima_la_anterio
   process.exit(0);
 })();
 """)
-    assert out["trasDescartarLaDelMedio"] == 3
-    assert out["trasDescartarLaUltima"] == 1
-    assert out["detalle"] == 1
-    assert "POST /api/radar/posts/2/discard" in out["llamadas"] and "POST /api/radar/posts/3/discard" in out["llamadas"]
+    assert out["trasDescartarLaDelMedio"] == 1  # la lista va de la más nueva a la más vieja: 3, 2, 1
+    assert out["trasDescartarLaUltima"] == 3
+    assert out["detalle"] == 3
+    assert "POST /api/radar/posts/2/discard" in out["llamadas"] and "POST /api/radar/posts/1/discard" in out["llamadas"]
 
 
 @requiere_node
@@ -199,7 +199,7 @@ def test_deshacer_tras_avanzar_restaura_y_vuelve_a_la_descartada():
   process.exit(0);
 })();
 """)
-    assert out["antes"] == 3 and out["texto"] == "Deshacer"
+    assert out["antes"] == 1 and out["texto"] == "Deshacer"
     assert out["restaurar"] == ["POST /api/radar/posts/2/restaurar"]
     assert out["estado"] == "LISTO" and out["despues"] == 2
 

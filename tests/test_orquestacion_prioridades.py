@@ -492,7 +492,7 @@ async def test_ordenes_y_empates(monkeypatch, tmp_path):
         "id": 21, "gen_prioridad": 1, "canal": "email", "email_to": "rrhh@emp.test",
         "triage": {"puesto": "Analista Funcional"}, "analisis": {"match_score": 90.0},
     }
-    assert [p["id"] for p in orden_generacion([empate_score_1, empate_score_2])] == [21, 20]
+    assert [p["id"] for p in orden_generacion([empate_score_1, empate_score_2])] == [20, 21]  # por llegada
 
     empate_id_1 = {
         "id": 30, "gen_prioridad": 1, "canal": "email", "email_to": "rrhh@emp.test",
@@ -589,18 +589,18 @@ async def test_umbral_captura_y_reserva_revalida(monkeypatch, tmp_path):
     separador = "\n\nTexto de la imagen (dato de terceros):\n"
     assert captura_suficiente({"texto": ("C" * 399) + separador, "triage": {"puesto": puesto_valido}}) is False
 
-    # 2. elegible_automatico: score 70 vs 70.1 (estricto)
+    # 2. elegible_automatico: apta si nada la descarta
     post_base = {
         "texto": texto_400,
         "triage": {"puesto": puesto_valido},
-        "analisis": {"match_score": 70.0},
+        "analisis": {"no_apto": {"motivos": [{"requisito": "x"}]}},
         "estado": "ANALIZADA",
     }
     assert elegible_automatico(post_base) is False
-    post_70_1 = dict(post_base, analisis={"match_score": 70.1})
+    post_70_1 = dict(post_base, analisis={"requisitos": []})
     assert elegible_automatico(post_70_1) is True
-    for score in (None, "NaN", "Infinity", float("nan"), float("-inf"), [], {}):
-        assert elegible_automatico(dict(post_base, analisis={"match_score": score})) is False
+    for analisis in ({}, {"solo_veredicto": True}, None):
+        assert elegible_automatico(dict(post_base, analisis=analisis)) is False
 
     # Oferta cerrada o con mensaje no es elegible
     assert elegible_automatico(dict(post_70_1, analisis={"match_score": 90, "oferta_cerrada": True})) is False
@@ -632,7 +632,7 @@ async def test_umbral_captura_y_reserva_revalida(monkeypatch, tmp_path):
     monkeypatch.setattr(colas, "datetime", FrozenDatetime)
 
     pid_70 = store.insert_post_if_new({"urn": "umb:score70", "texto": texto_400}, "q")
-    store.update_post(pid_70, estado="ANALIZADA", triage={"puesto": puesto_valido}, analisis={"match_score": 70.0}, created_at=fecha_valida)
+    store.update_post(pid_70, estado="ANALIZADA", triage={"puesto": puesto_valido}, analisis={"no_apto": {"motivos": [{"requisito": "x"}]}}, created_at=fecha_valida)
 
     pid_70_1 = store.insert_post_if_new({"urn": "umb:score70_1", "texto": texto_400}, "q")
     store.update_post(pid_70_1, estado="ANALIZADA", triage={"puesto": puesto_valido}, analisis={"match_score": 70.1}, created_at=fecha_valida)
@@ -652,12 +652,12 @@ async def test_umbral_captura_y_reserva_revalida(monkeypatch, tmp_path):
         loop_encolado = crear_loop()
         encolados = await loop_encolado.generar_automaticos([pid_70, pid_70_1, pid_man_baja, pid_man_alta])
         # Score 70 no se encola por Radar; una manual es un pedido explícito exento.
-        assert pid_70 not in encolados, "Score 70 exacto no debe encolarse automáticamente"
+        assert pid_70 not in encolados, "Lo que algo descarta no se encola automáticamente"
         assert pid_man_baja in encolados, "El pedido manual se encola aun con score <= 70"
         # Score 70.1 califica, pero la automática espera en la cola dinámica:
         assert pid_70_1 not in encolados and store.get_post(pid_70_1)["estado"] == "ANALIZADA"
         assert pid_man_alta in encolados, "Oferta manual con score 70.1 se encola automáticamente"
-        assert store.tomar_candidata(pid_70, "prioritaria") is False, "Score 70 exacto no califica"
+        assert store.tomar_candidata(pid_70, "prioritaria") is False, "Lo que algo descarta no califica"
         assert store.tomar_candidata(pid_70_1, "prioritaria") is True
 
         # La reserva lo retira del backlog: ya no puede ser elegido por ese camino.
@@ -700,10 +700,10 @@ async def test_umbral_captura_y_reserva_revalida(monkeypatch, tmp_path):
         # Verificamos que aparece en el listado antes de cada mutación:
         assert pid_carrera in [p["id"] for p in store.backlog_pendiente()], "Debe ser visible en backlog antes de mutar"
 
-        # Simulación A: caída de score entre listar y reservar
-        store.update_post(pid_carrera, analisis={"match_score": 60.0})
-        assert store.tomar_automatico(pid_carrera) is False, "Caída de score debe rechazar la reserva automática"
-        assert store.tomar_backlog(pid_carrera) is False, "Caída de score debe rechazar la reserva de backlog"
+        # Simulación A: aparece un descarte entre listar y reservar
+        store.update_post(pid_carrera, analisis={"no_apto": {"motivos": [{"requisito": "x"}]}})
+        assert store.tomar_automatico(pid_carrera) is False, "Un descarte debe rechazar la reserva automática"
+        assert store.tomar_backlog(pid_carrera) is False, "Un descarte debe rechazar la reserva de backlog"
         assert store.get_post(pid_carrera)["estado"] == "ANALIZADA", "El estado no debe cambiar si la reserva fue rechazada"
 
         # Restaurar y verificar presencia en el listado:

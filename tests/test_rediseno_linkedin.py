@@ -36,11 +36,10 @@ def test_barra_de_operacion_conserva_ids_y_usa_clases_propias():
     assert barra is not None
     for id_ in ("manualNuevaBtn", "radarToggleBtn", "radarEstadoPill", "radarReintentarAhoraBtn",
                 "radarMostrarNavegadorBtn", "radarCelularBtn", "radarCelularPanel", "radarRevisionBtn",
-                "radarRevisionPanel", "radarUmbralInput", "radarAprobarTodosBtn"):
+                "radarRevisionPanel", "radarAprobarTodosBtn"):
         assert barra.select_one(f"#{id_}") is not None, id_
     assert "btn" in soup.select_one("#radarToggleBtn")["class"]
     assert "chip" in soup.select_one("#radarEstadoPill")["class"]
-    assert "input" in soup.select_one("#radarUmbralInput")["class"]
 
 
 def test_lo_migrado_no_usa_font_awesome_ni_colores_de_tailwind():
@@ -80,8 +79,7 @@ console.log(JSON.stringify(['CORRIENDO', 'PAUSA', 'ESPERANDO_LOGIN', 'ERROR', 'D
 
 # ---------------------------------------------------------------- E2b: filtros
 
-ESTADOS = ["RELEVANTES", "PENDIENTES", "PRESELECCION", "ANALIZADA", "LISTO", "GENERANDO", "ENVIADO", "DESCARTADO", "ERROR", "TODOS",
-           "IGNORADA"]
+ESTADOS = ["RELEVANTES", "PENDIENTES", "PRESELECCION", "ANALIZADA", "GENERANDO", "LISTO", "ENVIADO", "IGNORADA", "DESCARTADO", "ERROR", "TODOS"]
 
 
 def test_estados_en_un_selector_y_el_resto_en_el_panel_filtros():
@@ -98,7 +96,7 @@ def test_estados_en_un_selector_y_el_resto_en_el_panel_filtros():
     assert boton["aria-controls"] == "radarFiltrosPanel" and boton["aria-expanded"] == "false"
     panel = soup.select_one("#radarFiltrosPanel")
     assert panel.has_attr("hidden")
-    for id_ in ("radarFiltroNoApto", "radarFiltroAlcance", "radarOrden", "radarFiltroCanal"):
+    for id_ in ("radarFiltroNoApto", "radarFiltroAlcance", "radarFiltroCanal"):
         assert panel.select_one(f"#{id_}") is not None, id_
     # Portales filtra por portal a la vista: no queda escondido en el panel
     assert soup.select_one("#radarFiltroPortal").find_parent(id="radarFiltrosPanel") is None
@@ -118,19 +116,19 @@ def test_filtros_activos_se_listan_para_quitarlos():
     out = _node("""
 const F = window.Radar._test.filtrosActivos;
 console.log(JSON.stringify([
-  F({alcance: 'TODAS', canal: 'TODOS', orden: 'match', filtro: 'RELEVANTES'}),
-  F({alcance: 'ARGENTINA', canal: 'EMAIL', orden: 'recientes', filtro: 'NO_APTO'}),
+  F({alcance: 'TODAS', canal: 'TODOS', filtro: 'RELEVANTES'}),
+  F({alcance: 'ARGENTINA', canal: 'EMAIL', filtro: 'NO_APTO'}),
 ]));
 """)
     assert out[0] == []
     assert out[1] == [{"clave": "alcance", "texto": "Argentina"}, {"clave": "canal", "texto": "Con mail"},
-                      {"clave": "orden", "texto": "Más recientes"}, {"clave": "no_apto", "texto": "También las no aptas"}]  # §8
+                      {"clave": "no_apto", "texto": "También las no aptas"}]  # §8
 
 
 # ---------------------------------------------------------------- E2b: tarjeta
 
 def test_tarjeta_y_sus_piezas_sin_colores_de_tailwind_ni_font_awesome():
-    for nombre in ("claseCard", "badgeEstado", "subEstado", "badgeMatch", "badgeAlcance", "htmlAfinidad", "selloNoApto",
+    for nombre in ("claseCard", "badgeEstado", "subEstado", "badgeAlcance", "htmlAfinidad", "selloNoApto",
                    "logoPortal", "botonPostularSitio", "htmlProgreso", "crearCard"):
         fuente = fuente_funcion(nombre)
         assert not TAILWIND_COLOR.search(fuente), nombre
@@ -143,13 +141,12 @@ def test_tarjeta_con_titulo_estado_y_acciones_propias():
 const T = window.Radar._test;
 global.document = { createElement: () => ({ dataset: {}, style: {}, setAttribute() {}, appendChild() {}, querySelector() { return null; } }) };
 const html = T.crearCard({id: 3, estado: 'ANALIZADA', puesto: 'Desarrolladora Frontend', empresa: 'Nexo Data',
-  autor: 'Laura', match_score: 86, canal: 'EMAIL', email_to: 'talento@nexodata.example', postulacion_id: null}).innerHTML;
+  autor: 'Laura', canal: 'EMAIL', email_to: 'talento@nexodata.example', postulacion_id: null}).innerHTML;
 console.log(JSON.stringify(html));
 """)
     soup = BeautifulSoup(out, "html.parser")
     assert soup.select_one(".oferta-titulo.titulo-linea").get_text() == "Desarrolladora Frontend"
     assert soup.select_one(".oferta-estados .chip.chip-ok") is not None
-    assert "chip" in soup.select_one("[data-score] .num")["class"]
     for boton in soup.select("[data-accion]"):
         assert "btn" in boton["class"] and boton.select_one(".ico[class*=icono-]")  # ícono por máscara CSS
 
@@ -232,33 +229,3 @@ def test_tarjetas_fuera_de_pantalla_no_se_dibujan_hasta_acercarse():
     """Rendimiento (test_ui_navegador: vista Radar con la base grande ≤ 4000 ms): content-visibility en .oferta."""
     css = (RAIZ / "static/css/radar.css").read_text(encoding="utf-8")
     assert re.search(r"\.oferta \{ content-visibility: auto; contain-intrinsic-size: auto \d+px; \}", css)
-
-
-def test_afinidad_minima_sin_flechas_y_a_lo_ancho_de_tres_digitos():
-    """#radarUmbralInput: sin spin buttons, ancho justo para «100», centrado y con cifras tabulares."""
-    import pytest
-    sync_playwright = pytest.importorskip("playwright.sync_api").sync_playwright
-    css = "".join((RAIZ / "static" / "css" / n).read_text(encoding="utf-8") for n in ("tokens.css", "componentes.css"))
-    sin_comentarios = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
-    for pseudo in ("::-webkit-inner-spin-button", "::-webkit-outer-spin-button"):
-        assert re.search(r"\.input-num" + re.escape(pseudo) + r"[^{]*\{[^}]*appearance:\s*none", sin_comentarios), pseudo
-    campo = documento().select_one("#radarUmbralInput")
-    assert campo["type"] == "number" and campo["min"] == "0" and campo["max"] == "100"
-    with sync_playwright() as p:
-        b = p.chromium.launch(headless=True)
-        page = b.new_page()
-        page.set_content(f"<style>{css}</style>{campo}<input id='otro' class='input'>")
-        page.fill("#radarUmbralInput", "100")
-        page.evaluate("() => document.activeElement.blur()")  # el foco pinta el borde de acento
-        medida = page.evaluate("""() => {
-            const el = document.getElementById('radarUmbralInput'), cs = getComputedStyle(el);
-            const otro = getComputedStyle(document.getElementById('otro'));
-            return {aparencia: cs.appearance, alinea: cs.textAlign, cifras: cs.fontVariantNumeric,
-                    ancho: el.getBoundingClientRect().width, entra: el.scrollWidth <= el.clientWidth,
-                    alto: cs.height === otro.height, borde: cs.borderColor === otro.borderColor,
-                    fondo: cs.backgroundColor === otro.backgroundColor, radio: cs.borderRadius === otro.borderRadius};
-        }""")
-        b.close()
-    assert medida.pop("ancho") <= 64
-    assert medida == {"aparencia": "textfield", "alinea": "center", "cifras": "tabular-nums", "entra": True,
-                      "alto": True, "borde": True, "fondo": True, "radio": True}

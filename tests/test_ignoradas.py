@@ -42,6 +42,6 @@ def test_manual_nunca_se_ignora():
 def test_filtro_ignoradas_aislado_en_la_ui():
     js = open("static/radar.js", encoding="utf-8").read()
     html = open("static/index.html", encoding="utf-8").read()
-    assert "'IGNORADA'];" in js and 'data-estado="IGNORADA"' in html
+    assert "'IGNORADA', 'DESCARTADO'" in js and 'data-estado="IGNORADA"' in html
     assert "if (filtro === 'IGNORADA' || ignorada) return filtro === 'IGNORADA' && ignorada;" in js
     assert "if (e === 'IGNORADA') {" in js  # sin acciones

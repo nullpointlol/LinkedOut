@@ -427,11 +427,11 @@ async def test_dos_reservas_y_wakes_sin_duplicacion(tmp_path, monkeypatch):
     if os.environ.get("INVARIANT_CHECK") == "1":
         return
 
-    # defecto: prioridad explícita antes del backlog; éste respeta score descendente.
+    # defecto: prioridad explícita antes del backlog; éste respeta el orden de llegada.
     tercero = _post(gen_prioridad=1)
     a, b = _post(gen_prioridad=2), _post(gen_prioridad=2)
-    bajo = _post("ANALIZADA", analisis={"match_score": 80})
-    alto = _post("ANALIZADA", analisis={"match_score": 95})
+    primera = _post("ANALIZADA", analisis={"requisitos": []})
+    segunda = _post("ANALIZADA", analisis={"requisitos": []})
     pipeline = PipelineControlado()
     loop = _loop(tmp_path, pipeline, productivo=True, monkeypatch=monkeypatch)
     store.update_radar_state(backlog_activo=True)
@@ -453,15 +453,15 @@ async def test_dos_reservas_y_wakes_sin_duplicacion(tmp_path, monkeypatch):
         await asyncio.wait_for(pipeline.inicio[tercero].wait(), GUARDA)
         assert pipeline.llamadas == [a, b, tercero]
         pipeline.liberar[tercero].set()
-        await asyncio.wait_for(pipeline.inicio[alto].wait(), GUARDA)
-        assert pipeline.llamadas == [a, b, tercero, alto]
-        pipeline.liberar[alto].set()
-        await asyncio.wait_for(pipeline.inicio[bajo].wait(), GUARDA)
-        pipeline.liberar[bajo].set()
+        await asyncio.wait_for(pipeline.inicio[primera].wait(), GUARDA)
+        assert pipeline.llamadas == [a, b, tercero, primera]
+        pipeline.liberar[primera].set()
+        await asyncio.wait_for(pipeline.inicio[segunda].wait(), GUARDA)
+        pipeline.liberar[segunda].set()
         pipeline.liberar[b].set()
         await _hasta(lambda: all(store.get_post(i)["estado"] == "LISTO"
-                                for i in (a, b, tercero, alto, bajo)), "Se perdió un post reservado")
-        assert pipeline.llamadas == [a, b, tercero, alto, bajo]
+                                for i in (a, b, tercero, primera, segunda)), "Se perdió un post reservado")
+        assert pipeline.llamadas == [a, b, tercero, primera, segunda]
         assert pipeline.maximo == 2
         assert all(n == 1 for n in pipeline.maximo_por_id.values())
         assert all(store.get_post(i)["aprobado_at"] is None for i in pipeline.llamadas)
@@ -623,8 +623,8 @@ async def test_error_reinicio_y_backlog_no_pierden_reserva(tmp_path, monkeypatch
     # La falla anterior queda fuera de este backlog sintético.
     store.update_post(a, estado="DESCARTADO")
     a, b, c = _post(), _post(), _post()
-    bajo = _post("ANALIZADA", analisis={"match_score": 80})
-    alto = _post("ANALIZADA", analisis={"match_score": 95})
+    primera = _post("ANALIZADA", analisis={"requisitos": []})
+    segunda = _post("ANALIZADA", analisis={"requisitos": []})
     pipeline = PipelineControlado()
     pipeline.fallar.add(a)
     loop = _loop(tmp_path, pipeline, productivo=True, monkeypatch=monkeypatch)
@@ -647,12 +647,12 @@ async def test_error_reinicio_y_backlog_no_pierden_reserva(tmp_path, monkeypatch
         # defecto: supervisión automática sin un wake de rescate, reserva exclusiva y backlog ordenado.
         await asyncio.wait_for(pipeline.inicio[c].wait(), GUARDA)
         assert store.get_post(b)["estado"] == "GENERANDO"
-        for i in (b, c, alto, bajo):
+        for i in (b, c, primera, segunda):
             pipeline.liberar[i].set()
-        await _hasta(lambda: all(store.get_post(i)["estado"] == "LISTO" for i in (b, c, alto, bajo)),
+        await _hasta(lambda: all(store.get_post(i)["estado"] == "LISTO" for i in (b, c, primera, segunda)),
                      "La supervisión dejó una reserva o el backlog varados")
         assert store.get_post(a)["estado"] == "ERROR" and store.get_post(a)["intentos"] == 1
-        assert pipeline.llamadas.index(c) < pipeline.llamadas.index(alto) < pipeline.llamadas.index(bajo)
+        assert pipeline.llamadas.index(c) < pipeline.llamadas.index(primera) < pipeline.llamadas.index(segunda)
         assert all(n == 1 for n in pipeline.maximo_por_id.values())
         assert pipeline.maximo == 2
         await loop.retry(a)

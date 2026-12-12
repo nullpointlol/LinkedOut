@@ -230,14 +230,14 @@ def test_limpiar_ofertas_viejas_pide_confirmacion_y_borra(navegador, portal):  #
     import sqlite3
     import core.database
     base, _ = portal
-    radar_store.update_radar_state(umbral_match=70)
     viejo = (datetime.now(timezone.utc) - timedelta(days=radar_store.DIAS_LIMPIEZA + 3)).strftime("%Y-%m-%d %H:%M:%S")
     ids = []
-    for n, (estado, score) in enumerate((("ANALIZADA", 30), ("DESCARTADO", None), ("ANALIZADA", 90)), start=1):
+    no_apta, apta = {"no_apto": {"motivos": [{"requisito": "x"}]}}, {"requisitos": []}
+    for n, (estado, analisis) in enumerate((("ANALIZADA", no_apta), ("DESCARTADO", None), ("ANALIZADA", apta)), start=1):
         pid = radar_store.insert_post_if_new({"urn": f"urn:li:activity:77{n}", "url": "", "autor": "Ana Pérez",
                                               "cargo_autor": "RR. HH.", "texto": f"Buscamos analista {n}",
                                               "fecha_rel": "3 h", "emails": []}, "analista")
-        radar_store.update_post(pid, estado=estado, **({"analisis": {"match_score": score}} if score else {}))
+        radar_store.update_post(pid, estado=estado, **({"analisis": analisis} if analisis else {}))
         ids.append(pid)
     conn = sqlite3.connect(core.database.DB_PATH)
     with conn:
@@ -247,7 +247,7 @@ def test_limpiar_ofertas_viejas_pide_confirmacion_y_borra(navegador, portal):  #
     try:
         _abrir_hoja(page)
         page.wait_for_function("() => document.getElementById('radarLimpiezaEstado').textContent.includes('2 para limpiar')")
-        assert "afinidad menor a 70" in page.inner_text("#radarLimpiezaDetalle")
+        assert "no aptas" in page.inner_text("#radarLimpiezaDetalle")
         page.click("#radarLimpiezaBtn")
         assert page.inner_text("#radarLimpiezaBtn").strip() == "¿Borrar 2?"
         assert radar_store.get_post(ids[0]) is not None  # el primer clic no borra

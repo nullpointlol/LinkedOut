@@ -219,7 +219,7 @@ async def analyze_ok(post):
 
 def make_radar(tmp_path, *, pipeline=None, compose=None, send=None, sleep=None,
                harvester=None, harvester_factory=None, triage=None, broadcast=None,
-               queries=("q1",), umbral=100):
+               queries=("q1",)):
     harvester = harvester or FakeHarvester()
     created = []
 
@@ -244,7 +244,6 @@ def make_radar(tmp_path, *, pipeline=None, compose=None, send=None, sleep=None,
     )
     radar._test_created = created
     # Umbral 100 por defecto: el análisis falso (72.5) no dispara el CV automático salvo que el test lo pida
-    update_radar_state(umbral_match=umbral)
     return radar
 
 
@@ -1098,7 +1097,7 @@ async def test_offer_over_threshold_generates_its_cv_alone(tmp_path):
     )
     h = FakeHarvester({"q1": HarvestResult(posts=[raw(1, texto=texto_suficiente)])})
     pipeline = FakePipeline()
-    radar = make_radar(tmp_path, harvester=h, pipeline=pipeline, sleep=FakeSleep(block_at=600), umbral=70)
+    radar = make_radar(tmp_path, harvester=h, pipeline=pipeline, sleep=FakeSleep(block_at=600))
     try:
         await radar.start()
         await wait_until(lambda: [p["estado"] for p in list_posts()] == ["LISTO"])
@@ -1109,28 +1108,24 @@ async def test_offer_over_threshold_generates_its_cv_alone(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_el_umbral_del_panel_decide_que_entra_a_las_colas(tmp_path):
-    from core.prioridades import supera_umbral
-    abierta = crear_post(1, estado="ANALIZADA", analisis={"match_score": 85})
-    cerrada = crear_post(2, estado="ANALIZADA", analisis={"match_score": 95, "oferta_cerrada": True})
-    baja = crear_post(3, estado="ANALIZADA", analisis={"match_score": 40})
-    radar = make_radar(tmp_path, sleep=FakeSleep(block_at=600), umbral=70)
+async def test_solo_lo_apto_entra_a_las_colas(tmp_path):
+    from core.prioridades import apta_para_cv
+    abierta = crear_post(1, estado="ANALIZADA", analisis={"requisitos": []})
+    cerrada = crear_post(2, estado="ANALIZADA", analisis={"requisitos": [], "oferta_cerrada": True})
+    baja = crear_post(3, estado="ANALIZADA", analisis={"requisitos": [], "no_apto": {"motivos": [{"requisito": "x"}]}})
+    radar = make_radar(tmp_path, sleep=FakeSleep(block_at=600))
     try:
         from core import colas
         from core.radar_store import candidatas_cola
         assert await radar.generar_automaticos() == []
         armadas = colas.armar_colas(candidatas_cola())
         assert [p["id"] for p in armadas["prioritaria"]] == [abierta]
-        assert baja not in [p["id"] for p in armadas["fondo"]]
-        update_radar_state(umbral_match=90)
-        armadas = colas.armar_colas(candidatas_cola())
-        assert armadas["prioritaria"] == [] and [p["id"] for p in armadas["fondo"]] == [cerrada]
+        assert baja not in [p["id"] for p in armadas["fondo"]] and cerrada in [p["id"] for p in armadas["fondo"]]
         assert get_post(cerrada)["estado"] == "ANALIZADA" and get_post(baja)["estado"] == "ANALIZADA"
     finally:
         await finalizar(radar)
-    analisis = {"analisis": {"match_score": "80"}}
-    assert supera_umbral(analisis, 79) and not supera_umbral(analisis, 80)
-    assert not supera_umbral({"analisis": {"match_score": None}}, 80)
+    assert apta_para_cv({"analisis": {"requisitos": []}})
+    assert not apta_para_cv({"analisis": {"solo_veredicto": True}}) and not apta_para_cv({"analisis": {}})
 
 
 # ---------------------------------------------------------------------- reprocesar
@@ -1218,14 +1213,3 @@ async def test_stop_conserva_particiones_de_reintento(tmp_path):
         assert lotes == [ids[:2], ids[2:4], ids[4:][::-1]]
     finally:
         await radar.stop_for_shutdown()
-
-
-def test_el_umbral_se_lee_una_vez_y_se_renueva_al_cambiar(monkeypatch):
-    from core import radar_store
-    update_radar_state(umbral_match=70)
-    assert radar_store.umbral_afinidad() == 70
-    monkeypatch.setattr(radar_store, "_connect", lambda *a, **k: (_ for _ in ()).throw(AssertionError("lee la base")))
-    assert radar_store.umbral_afinidad() == 70  # en memoria
-    monkeypatch.undo()
-    update_radar_state(umbral_match=85)
-    assert radar_store.umbral_afinidad() == 85

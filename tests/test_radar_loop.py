@@ -197,7 +197,7 @@ FIXED_NOW = datetime(2026, 11, 1, 10, 0, 0)
 
 
 def make_radar(tmp_path, harvester=None, triage=None, sleep=None, now=None,
-               queries=("q1", "q2"), broadcast=None, analyze=None, umbral=100, queries_en=()):
+               queries=("q1", "q2"), broadcast=None, analyze=None, queries_en=()):
     harvester = harvester or FakeHarvester()
     created = []
 
@@ -225,7 +225,6 @@ def make_radar(tmp_path, harvester=None, triage=None, sleep=None, now=None,
     )
     radar._test_created = created
     # El análisis falso queda en 70: estas pruebas de análisis no encolan CVs.
-    update_radar_state(umbral_match=umbral)
     return radar
 
 
@@ -818,7 +817,7 @@ async def test_non_offer_posts_are_deleted_not_discarded(tmp_path):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("alcance", ["ARGENTINA", "EXTERIOR_COMPATIBLE", "DESCONOCIDO"])
-async def test_offer_is_analyzed_and_cv_waits_when_backlog_is_paused(tmp_path, alcance):
+async def test_offer_is_analyzed_and_wakes_generation_when_apt(tmp_path, alcance):
     update_radar_state(backlog_activo=False)
     pid = insert_post_if_new(raw(1), "q1")
     analyze = FakeAnalyze(score=70)
@@ -829,7 +828,7 @@ async def test_offer_is_analyzed_and_cv_waits_when_backlog_is_paused(tmp_path, a
         assert post["estado"] == "ANALIZADA"
         assert post["analisis"]["match_score"] == 70 and post["triage"]["alcance"] == alcance
         assert analyze.calls == [pid]
-        assert not radar._generation_event.is_set()  # el CV lo pide el usuario
+        assert radar._generation_event.is_set()  # nada la descarta: entra a la cola del CV
         assert get_radar_state()["contadores_dia"]["match"] == 1
     finally:
         await radar.stop()
@@ -1099,16 +1098,16 @@ async def test_classification_persists_canal_and_destination(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_radar_post_event_carries_analysis_match_score(tmp_path):
+async def test_radar_post_event_carries_the_analysis(tmp_path):
     rec = Recorder()
     insert_post_if_new(raw(1), "q1")
     radar = make_radar(tmp_path, broadcast=rec, analyze=FakeAnalyze(score=70))
     try:
         await radar.procesar_pendientes()
         ultimo = [p for n, p in rec.events if n == "radar_post"][-1]
-        assert ultimo["estado"] == "ANALIZADA" and ultimo["match_score"] == 70
+        assert ultimo["estado"] == "ANALIZADA"
         assert ultimo["puesto"] == "Analista Funcional"
-        assert set(ultimo) == {"id", "estado", "autor", "puesto", "match_score", "fuente", "canal"}
+        assert set(ultimo) == {"id", "estado", "autor", "puesto", "fuente", "canal"}
     finally:
         await radar.stop()
 

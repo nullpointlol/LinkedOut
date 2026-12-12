@@ -439,11 +439,9 @@ def test_pestana_lista_dice_ofertas_en_manual_y_feed_general_en_radar(soup):
 
 
 def test_revision_y_afinidad_son_exclusivos_del_radar(soup):
-    for id_ in ("radarRevisionBtn", "radarRevisionPanel", "radarUmbralInput"):
+    for id_ in ("radarRevisionBtn", "radarRevisionPanel"):
         el = soup.find(id=id_)
         assert el.has_attr("data-solo-radar") or el.find_parent(attrs={"data-solo-radar": True})
-    label = soup.find("label", attrs={"for": "radarUmbralInput"})
-    assert label.has_attr("data-solo-radar") or label.find_parent(attrs={"data-solo-radar": True})
     aprobar = soup.find(id="radarAprobarTodosBtn")
     assert not aprobar.has_attr("data-solo-radar") and not aprobar.find_parent(attrs={"data-solo-radar": True})
 

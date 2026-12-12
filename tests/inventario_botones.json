@@ -348,12 +348,7 @@
     {
       "clave": "[data-estado=\"ANALIZADA\"]",
       "vista": "radar",
-      "texto": "Bajo el umbral 0"
-    },
-    {
-      "clave": "[data-estado=\"LISTO\"]",
-      "vista": "radar",
-      "texto": "Listas 0"
+      "texto": "Esperan CV 0"
     },
     {
       "clave": "[data-estado=\"GENERANDO\"]",
@@ -361,9 +356,19 @@
       "texto": "Generando 0"
     },
     {
+      "clave": "[data-estado=\"LISTO\"]",
+      "vista": "radar",
+      "texto": "Listas 0"
+    },
+    {
       "clave": "[data-estado=\"ENVIADO\"]",
       "vista": "radar",
       "texto": "Enviadas 0"
+    },
+    {
+      "clave": "[data-estado=\"IGNORADA\"]",
+      "vista": "radar",
+      "texto": "Ignoradas 0"
     },
     {
       "clave": "[data-estado=\"DESCARTADO\"]",
@@ -379,11 +384,6 @@
       "clave": "[data-estado=\"TODOS\"]",
       "vista": "radar",
       "texto": "Todas 0"
-    },
-    {
-      "clave": "[data-estado=\"IGNORADA\"]",
-      "vista": "radar",
-      "texto": "Ignoradas 0"
     },
     {
       "clave": "[data-alcance=\"TODAS\"]",

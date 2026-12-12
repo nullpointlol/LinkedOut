@@ -72,7 +72,7 @@ async def test_503_no_reinicia_cv_desde_supervisor_ni_backlog(tmp_path):
     async def pipeline(p):
         calls.append(p['id'])
         raise RuntimeError('503 Service Unavailable')
-    radar = make_radar(tmp_path, pipeline=pipeline, umbral=70)
+    radar = make_radar(tmp_path, pipeline=pipeline)
     pid = post(1, state='ANALIZADA', role='Business Analyst')
     store.update_radar_state(backlog_activo=True, generacion_pausada=False,
                              envios_pausados=True, analisis_pausado=True)

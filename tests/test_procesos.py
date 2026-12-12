@@ -203,9 +203,9 @@ def test_procesos_topes_y_backlog(client, radar_stub):
     assert backlog["activo"] is True
     assert backlog["quedan"] == 2
     assert len(backlog["items"]) == 2
-    # Mayor match_score primero por orden_backlog
-    assert backlog["items"][0]["post_id"] == pid2
-    assert backlog["items"][1]["post_id"] == pid1
+    # Por orden de llegada (el puntaje no cuenta)
+    assert backlog["items"][0]["post_id"] == pid1
+    assert backlog["items"][1]["post_id"] == pid2
 
 
 def test_procesos_tolera_progreso_roto(client, radar_stub):
@@ -253,7 +253,7 @@ def test_cola_status_sin_actividad_ficticia(client, radar_stub):
 
 
 def test_backlog_orden_mezclado_analizada_y_error(client, radar_stub):
-    """Backlog mezcla ANALIZADA y ERROR ordenadas por match_score DESCENDENTE (las ERROR no van primero)."""
+    """Backlog mezcla ANALIZADA y ERROR por orden de llegada (las ERROR no van primero)."""
     from core.radar import orden_backlog
 
     pid_a1 = _nuevo_post(201, estado="ANALIZADA", analisis={"match_score": 80}, triage={"puesto": "A1"})
@@ -275,18 +275,15 @@ def test_backlog_orden_mezclado_analizada_y_error(client, radar_stub):
     # Solo las cinco ofertas abiertas con captura suficiente son elegibles.
     assert len(items) == 5
 
-    # Mismo contacto y rol: desempata el score; una cerrada nunca entra al backlog.
+    # Mismo contacto y rol: desempata la llegada; una cerrada nunca entra al backlog.
     orden_ids = [i["post_id"] for i in items]
-    assert orden_ids == [pid_e1, pid_a2, pid_a1, pid_e2, pid_sin_score]
+    assert orden_ids == [pid_a1, pid_e1, pid_a2, pid_e2, pid_sin_score]
     assert pid_cerrada not in orden_ids
-    assert items[0]["estado"] == "ERROR"
-    assert items[1]["estado"] == "ANALIZADA"
-    assert items[2]["estado"] == "ANALIZADA"
-    assert items[3]["estado"] == "ERROR"
+    assert [i["estado"] for i in items[:4]] == ["ANALIZADA", "ERROR", "ANALIZADA", "ERROR"]
 
     # Coincide exactamente con el orden real que devuelve backlog_pendiente y orden_backlog
     pendientes = [p["id"] for p in radar_store.backlog_pendiente()]
-    assert pendientes == [pid_e1, pid_a2, pid_a1, pid_e2, pid_sin_score]
+    assert pendientes == [pid_a1, pid_e1, pid_a2, pid_e2, pid_sin_score]
 
-    # El worker tomaría pid_e1 primero
+    # Se puede reservar una ERROR reintentable
     assert radar_store.tomar_backlog(pid_e1) is True

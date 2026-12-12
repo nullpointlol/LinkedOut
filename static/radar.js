@@ -22,7 +22,7 @@
   // La lista de cada sección se guarda en memoria: volver a una sección la dibuja al instante y solo se
   // pide de nuevo pasado este tiempo (los eventos SSE la mantienen al día mientras tanto)
   const VIGENCIA_CACHE_MS = 60000;
-  const FILTROS = ['RELEVANTES', 'PENDIENTES', 'PRESELECCION', 'ANALIZADA', 'LISTO', 'GENERANDO', 'ENVIADO', 'DESCARTADO', 'ERROR', 'TODOS', 'IGNORADA'];
+  const FILTROS = ['RELEVANTES', 'PENDIENTES', 'PRESELECCION', 'ANALIZADA', 'GENERANDO', 'LISTO', 'ENVIADO', 'IGNORADA', 'DESCARTADO', 'ERROR', 'TODOS'];
   // Estados en los que el post ya tiene (o está generando) su CV
   const CON_CV = ['GENERANDO', 'LISTO', 'ENVIANDO', 'ENVIADO'];
   const ALCANCES_FILTRO = ['TODAS', 'ARGENTINA', 'EXTERIOR_COMPATIBLE'];
@@ -39,7 +39,7 @@
     NUEVO: { texto: 'Sin clasificar', sub: '' },
     OFERTA: { texto: 'Sin clasificar', sub: '' },
     ANALIZANDO: { texto: 'Preseleccionada', sub: 'analizando' },
-    ANALIZADA: { texto: 'Bajo el umbral', sub: '' },
+    ANALIZADA: { texto: 'Espera CV', sub: '' },
     GENERANDO: { texto: 'Generando', sub: '' },
     LISTO: { texto: 'Lista para enviar', sub: '' },
     ENVIANDO: { texto: 'Enviando', sub: '' },
@@ -47,7 +47,7 @@
     DESCARTADO: { texto: 'Descartada', sub: '' },
     ERROR: { texto: 'Error', sub: '' },
     REVISAR: { texto: 'A revisar', sub: '' },
-    IGNORADA: { texto: 'Ignorada', sub: 'publicada hace 1 mes o más' },
+    IGNORADA: { texto: 'Ignorada', sub: '' },
   };
   // LISTO y aprobado: el mail espera su turno en el ritmo de envíos del Radar
   const POR_ENVIAR = { texto: 'Por enviar', sub: '' };
@@ -184,7 +184,7 @@
 
   /** Chip de filtro → ¿se muestra este post? (ENVIANDO se agrupa con Enviados). RELEVANTES (default)
    *  son las ofertas: todo menos lo sin clasificar (NUEVO) y lo descartado; PENDIENTES, sin primer filtro;
-   *  PRESELECCION, con «sí» o «quizás» esperando el análisis completo; ANALIZADA, analizada bajo el umbral. */
+   *  PRESELECCION, con «sí» o «quizás» esperando el análisis completo; ANALIZADA, apta y esperando su CV. */
   function coincideFiltro(post, filtro) {
     const e = post.estado;
     const preseleccionada = (e === 'OFERTA' && !!post.veredicto) || e === 'ANALIZANDO' || (e === 'ANALIZADA' && !!post.solo_veredicto);
@@ -444,14 +444,13 @@
     modo: 'radar',
     genModo: 0,
     iniciado: false,
-    estado: { estado: 'DETENIDO', desired_running: false, umbral_match: 60, contadores_dia: {}, gmail_configurado: null },
+    estado: { estado: 'DETENIDO', desired_running: false, contadores_dia: {}, gmail_configurado: null },
     posts: new Map(),
     filtro: FILTRO_INICIAL,
     alcance: 'TODAS',
     canal: 'TODOS',
     portal: 'TODOS',
     aprobar: null,   // revisión previa de «Aprobar todos» abierta: { filas, resolver, foco }
-    orden: 'match',
     // Progreso de la generación del CV por post: { percent, step, t0 }
     progreso: new Map(),
     selId: null,
@@ -770,10 +769,6 @@
     if (btnReintentar) btnReintentar.hidden = S.modo !== 'radar' || st.estado !== 'ERROR';
     const nav = $('radarMostrarNavegadorBtn');
     if (nav) nav.hidden = S.modo !== 'radar' || st.estado !== 'ESPERANDO_LOGIN';
-    const umbral = $('radarUmbralInput');
-    if (umbral && document.activeElement !== umbral && st.umbral_match !== undefined && st.umbral_match !== null) {
-      umbral.value = st.umbral_match;
-    }
     const serie = $('radarModoSerie');
     if (serie) serie.checked = !!st.modo_serie;
     renderAvisos();
@@ -1787,7 +1782,7 @@
     if (estado) estado.textContent = total ? `${total} para limpiar` : 'Nada para limpiar';
     const detalle = $('radarLimpiezaDetalle');
     if (detalle) {
-      detalle.textContent = `Analizadas, descartadas e ignoradas de más de ${r.data.dias} días con afinidad menor a ${r.data.umbral}`;
+      detalle.textContent = `Descartadas, ignoradas y analizadas no aptas de más de ${r.data.dias} días`;
       detalle.title = detalle.textContent;
     }
     if (!confirmaLimpieza.timer) resetBotonLimpieza();
@@ -2179,7 +2174,6 @@
       out.condicion_ubicacion = a.condicion_ubicacion || '';
       if (a.puesto) out.puesto = a.puesto;
       if (a.empresa) out.empresa = a.empresa;
-      if (a.match_score !== undefined && a.match_score !== null) out.match_score = a.match_score;
       out.oferta_cerrada = !!a.oferta_cerrada;
       if (a.veredicto) out.veredicto = a.veredicto;
       if (a.motivo_veredicto) out.motivo_veredicto = a.motivo_veredicto;
@@ -2228,16 +2222,6 @@
   function subEstado(post) {
     const { sub } = etiquetaEstado(post);
     return sub ? `<span class="oferta-subestado">${escapeHtml(sub)}</span>` : '';
-  }
-
-  function badgeMatch(valor, atenuado) {
-    if (valor === undefined || valor === null || valor === '') return '';
-    const n = Math.round(Number(valor));
-    if (isNaN(n)) return '';
-    const umbral = Number(S.estado.umbral_match);
-    const ok = isNaN(umbral) ? true : n >= umbral;
-    const clase = ok ? 'chip-ok' : 'chip-warn';
-    return `<span class="chip num ${clase}${atenuado ? ' atenuado' : ''}" title="${atenuado ? 'Afinidad mayormente por aprendizajes que marcaste vos' : 'Match del análisis de la oferta'}">${n}%</span>`;
   }
 
   function visible(p, filtro) {
@@ -2396,7 +2380,6 @@
       </div>
       <div class="oferta-sub">${escapeHtml(linea2)}</div>
       <div data-score class="oferta-meta">
-        ${badgeMatch(p.match_score, Boolean(afinidad && afinidad.mayormenteAprendido))}
         ${p.veredicto === 'quizas' ? `<span class="chip chip-warn" title="${escapeHtml(p.motivo_veredicto || 'Encaja en parte')}">Quizás</span>` : ''}
         ${p.veredicto === 'si' && p.estado !== 'LISTO' ? `<span class="chip chip-info" title="${escapeHtml(p.motivo_veredicto || 'Encaja')}">Sí</span>` : ''}
         ${p.oferta_cerrada ? '<span class="chip chip-danger" title="La página de la oferta dice que ya no acepta postulaciones">cerrada</span>' : ''}
@@ -2516,13 +2499,8 @@
   }
 
 
-  /** Orden de las tarjetas: mayor match primero (sin analizar al final), o más recientes primero. */
+  /** Orden de las tarjetas: más recientes primero. */
   function comparar(a, b) {
-    if (S.orden === 'match') {
-      const ma = Number.isFinite(Number(a.match_score)) && a.match_score !== null ? Number(a.match_score) : -1;
-      const mb = Number.isFinite(Number(b.match_score)) && b.match_score !== null ? Number(b.match_score) : -1;
-      if (ma !== mb) return mb - ma;
-    }
     return b.id - a.id;
   }
 
@@ -2643,7 +2621,6 @@
     const out = [];
     if (TEXTO_ALCANCE[st.alcance]) out.push({ clave: 'alcance', texto: TEXTO_ALCANCE[st.alcance] });
     if (TEXTO_CANAL[st.canal]) out.push({ clave: 'canal', texto: TEXTO_CANAL[st.canal] });
-    if (st.orden === 'recientes') out.push({ clave: 'orden', texto: 'Más recientes' });
     if (st.filtro === 'NO_APTO') out.push({ clave: 'no_apto', texto: 'También las no aptas' });
     return out;
   }
@@ -2651,11 +2628,7 @@
   function quitarFiltro(clave) {
     if (clave === 'alcance') S.alcance = 'TODAS';
     else if (clave === 'canal') S.canal = 'TODOS';
-    else if (clave === 'orden') {
-      S.orden = 'match';
-      const sel = $('radarOrden');
-      if (sel) sel.value = 'match';
-    } else if (clave === 'no_apto') S.filtro = 'RELEVANTES';
+    else if (clave === 'no_apto') S.filtro = 'RELEVANTES';
     renderLista();
     marcarSeleccion();
   }
@@ -3005,7 +2978,7 @@
         <div class="oferta-estados">${badgeEstado(p)}${subEstado(p)}</div>
       </div>`);
 
-    const chips = [badgeMatch(p.match_score), matchPipeline, chipSimple].filter(Boolean).join(' ');
+    const chips = [matchPipeline, chipSimple].filter(Boolean).join(' ');
     const puestoEmpresa = [p.puesto, p.empresa].filter(Boolean).join(' · ');
     if (chips || puestoEmpresa) {
       partes.push(`<div data-score-detalle class="det-score">${chips}<span class="det-puesto">${escapeHtml(puestoEmpresa)}</span></div>`);
@@ -3900,12 +3873,9 @@
   function datosAprobacion(post) {
     const p = normalizar(post);
     const alcance = ETIQUETA_ALCANCE[p.alcance] ? p.alcance : 'DESCONOCIDO';
-    const umbral = Number(S.estado.umbral_match);
-    const afinidad = p.match_score === undefined || p.match_score === null || p.match_score === '' ? NaN : Number(p.match_score);
     const alertas = [];
     if (alcance === 'EXTERIOR') alertas.push('Exterior');
     if (alcance === 'DESCONOCIDO') alertas.push('Sin ubicación');
-    if (Number.isFinite(afinidad) && Number.isFinite(umbral) && afinidad < umbral) alertas.push('Afinidad bajo el mínimo');
     if (p.oferta_cerrada) alertas.push('Oferta cerrada');
     if (condicionUbicacion(p)) alertas.push('En inglés sin ubicación compatible');
     return {
@@ -3913,7 +3883,6 @@
       titulo: [p.puesto, p.empresa].filter(Boolean).join(' · ') || etiquetaPost(p.id),
       destinatario: p.email_to || '',
       ubicacion: ETIQUETA_ALCANCE[alcance],
-      afinidad: Number.isFinite(afinidad) ? Math.round(afinidad) : null,
       alertas,
       marcada: alcance !== 'EXTERIOR' && alcance !== 'DESCONOCIDO' && !condicionUbicacion(p),
     };
@@ -3937,7 +3906,6 @@
     const detalle = elemento('div', 'aprobar-detalle');
     detalle.appendChild(elemento('span', 'mono-corte', d.destinatario || 'Sin destinatario'));
     detalle.appendChild(elemento('span', 'chip', d.ubicacion));
-    if (d.afinidad !== null) detalle.appendChild(elemento('span', 'num', 'Afinidad ' + d.afinidad + '%'));
     cuerpo.appendChild(detalle);
     if (d.alertas.length) cuerpo.appendChild(elemento('div', 'aprobar-alerta', d.alertas.join(' · ')));
     fila.appendChild(cuerpo);
@@ -4296,24 +4264,6 @@
     });
   }
 
-  async function guardarUmbral() {
-    const input = $('radarUmbralInput');
-    const valor = Number(input.value);
-    if (input.value === '' || !Number.isInteger(valor) || valor < 0 || valor > 100) {
-      mostrarMensaje('La afinidad mínima debe ser un entero entre 0 y 100.', 'error');
-      input.value = S.estado.umbral_match;
-      return;
-    }
-    const r = await api('PATCH', '/config', { umbral_match: valor });
-    if (r.ok && r.data) {
-      onStatus(r.data);
-      renderLista();
-    } else {
-      mostrarMensaje(mensajeDeDetalle(r.detail), 'error');
-      input.value = S.estado.umbral_match;
-    }
-  }
-
   // ------------------------------------------------------------------ SSE
 
   function onStatus(data) {
@@ -4339,7 +4289,6 @@
     if (data.puesto) parcial.puesto = data.puesto;
     if (data.fuente) parcial.fuente = data.fuente;
     if (data.canal) parcial.canal = data.canal;
-    if (data.match_score !== undefined && data.match_score !== null) parcial.match_score = data.match_score;
     if (!perteneceAlModo(data)) {
       actualizarOtraSeccion(data, parcial);
       return;
@@ -4458,7 +4407,6 @@
       panelProc.addEventListener('click', clicFondoProcesos);
     }
     $('radarMensajeCerrar').addEventListener('click', ocultarMensaje);
-    $('radarUmbralInput').addEventListener('change', guardarUmbral);
 
     $('radarFiltros').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-estado]');
@@ -4535,15 +4483,6 @@
       activos.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-quitar-filtro]');
         if (b) quitarFiltro(b.dataset.quitarFiltro);
-      });
-    }
-
-    const selOrden = $('radarOrden');
-    if (selOrden) {
-      selOrden.addEventListener('change', () => {
-        S.orden = selOrden.value === 'recientes' ? 'recientes' : 'match';
-        renderLista();
-        marcarSeleccion();
       });
     }
 

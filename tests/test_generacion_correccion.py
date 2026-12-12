@@ -159,9 +159,11 @@ async def test_un_rechazo_de_calidad_no_se_reintenta_solo(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_no_reintenta_lo_que_no_supera_el_umbral(monkeypatch):
-    pid = _post_en_error(ERRORES_AGY[0], score=70)
-    radar_store.update_radar_state(generacion_pausada=False, umbral_match=70)
+async def test_no_reintenta_lo_que_no_es_apto(monkeypatch):
+    pid = _post_en_error(ERRORES_AGY[0])
+    analisis = radar_store.get_post(pid)["analisis"]
+    radar_store.update_post(pid, analisis={**analisis, "no_apto": {"motivos": [{"requisito": "x"}]}})
+    radar_store.update_radar_state(generacion_pausada=False)
     assert await _motor(monkeypatch, 60).reintentar_generacion_fallida() == 0
     assert radar_store.get_post(pid)["estado"] == "ERROR"
 

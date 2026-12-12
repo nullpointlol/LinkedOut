@@ -2074,8 +2074,7 @@ async function ejecutarBusqueda(texto) {
     titulo.textContent = oferta.puesto || 'Sin puesto';
     const detalle = document.createElement('span');
     detalle.className = 'buscar-detalle muted linea-corta';
-    const afinidad = oferta.afinidad != null ? ` · ${Math.round(oferta.afinidad)} %` : '';
-    detalle.textContent = `${oferta.empresa || 'Sin empresa'} · ${ESTADOS_BUSQUEDA[oferta.estado] || oferta.estado}${afinidad}`;
+    detalle.textContent = `${oferta.empresa || 'Sin empresa'} · ${ESTADOS_BUSQUEDA[oferta.estado] || oferta.estado}`;
     boton.append(titulo, detalle);
     boton.addEventListener('click', () => abrirResultado(oferta));
     item.append(boton);
