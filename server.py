@@ -1,4 +1,5 @@
 """Micro-Dashboard Web Local para LinkedOut (FastAPI + SSE + REST)."""
+from urllib.parse import urlparse
 import asyncio
 import dataclasses
 import json
@@ -2153,6 +2154,8 @@ def _buscar_postulacion_radar(post: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 # Links del post que se leen antes de analizar (muchos posts solo dicen "mirá el link"). Con más
 # texto el análisis High se pasa del timeout: pocos links y recortados
 MAX_LINKS_ANALISIS = 2
+# Solo un post corto puede tener la oferta afuera; uno largo ya la trae
+MAX_CHARS_POST_CORTO = 400
 # Con razonamiento High el Estratega tarda 140-170 s por oferta: el timeout por defecto (180 s) la cortaba
 TIMEOUT_ANALISIS_S = 420
 EFFORT_ANALISIS = "low"
@@ -2188,6 +2191,19 @@ async def _leer_link_oferta(url: str) -> Tuple[str, str]:
 _RE_URL_EN_TEXTO = re.compile(r"https://[^\s<>]+")
 
 
+def _link_de_oferta(url: Any) -> bool:
+    """Un link que puede ser la oferta: lnkd.in, un aviso de LinkedIn o una página con ruta (nunca un inicio ni un mail)."""
+    if not isinstance(url, str) or not url.startswith("https://"):
+        return False
+    partes = urlparse(url)
+    host = (partes.hostname or "").lower()
+    if "@" in partes.netloc or not host:
+        return False
+    if host == "lnkd.in" or (host.endswith("linkedin.com") and partes.path.startswith("/jobs/view/")):
+        return True
+    return partes.path.strip("/") != ""
+
+
 async def _radar_preparar_analisis(post: Dict[str, Any]) -> Dict[str, Any]:
     """Lee hasta MAX_LINKS_ANALISIS=2 links de la oferta, persiste texto_pagina y devuelve el post enriquecido sin LLM."""
     if "links_leidos" in post:
@@ -2197,8 +2213,9 @@ async def _radar_preparar_analisis(post: Dict[str, Any]) -> Dict[str, Any]:
     # También los links escritos en el texto (p. ej. un post que es solo «https://lnkd.in/…»): sin leerlos
     # la oferta quedaba sin texto y se analizaba igual
     en_texto = [u.rstrip(".,;:)»\"'") for u in _RE_URL_EN_TEXTO.findall(post.get("texto") or "")]
+    corto = len((post.get("texto") or "").strip()) < MAX_CHARS_POST_CORTO
     links = list(dict.fromkeys(
-        u for u in [*(post.get("links") or []), *en_texto] if isinstance(u, str) and u.startswith("https://")
+        u for u in [*(post.get("links") or []), *en_texto] if corto and _link_de_oferta(u)
     ))[:MAX_LINKS_ANALISIS]
     texto_pagina = post.get("texto_pagina") or ""
     leidos = []
