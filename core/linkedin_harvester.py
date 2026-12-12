@@ -125,6 +125,18 @@ logger = logging.getLogger(__name__)
 PLAZO_CIERRE_NAVEGADOR_S = 20
 
 
+def maximizada_y_minimizada(context: Any, page: Any) -> None:
+    """La ventana queda minimizada (no roba el foco) y, al abrirla, maximizada."""
+    try:
+        cdp = context.new_cdp_session(page)
+        ventana = cdp.send("Browser.getWindowForTarget")["windowId"]
+        for estado in ("maximized", "minimized"):
+            cdp.send("Browser.setWindowBounds", {"windowId": ventana, "bounds": {"windowState": estado}})
+        cdp.detach()
+    except Exception:  # noqa: BLE001 — es solo cómo se ve la ventana
+        logger.debug("[Radar] No se pudo maximizar y minimizar la ventana", exc_info=True)
+
+
 class LinkedInHarvester:
     def __init__(
         self,
@@ -284,11 +296,12 @@ class LinkedInHarvester:
                 # Sin esto Playwright desactiva el sandbox y Edge muestra el aviso amarillo de flag no soportado.
                 chromium_sandbox=True,
                 args=["--start-minimized"],
-                viewport={"width": 1280, "height": 900},
+                no_viewport=True,  # la página ocupa la ventana maximizada
             )
             context.add_init_script(_SCRIPT_COPIA)
             context.on("close", lambda *_a, ctx=context: self._on_context_closed(ctx))
             page = context.pages[0] if context.pages else context.new_page()
+            maximizada_y_minimizada(context, page)
         except Exception:
             if context is not None:
                 try:

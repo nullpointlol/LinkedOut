@@ -45,3 +45,29 @@ async def test_lee_en_una_pestana_de_la_ventana_y_la_cierra(monkeypatch, tmp_pat
     assert "Analista Funcional" in html
     assert len(ventana.pestanas) == 1 and ventana.pestanas[0].cerrada
     assert lector._contexto is None  # no abrió su propio Edge
+
+
+def test_la_ventana_queda_maximizada_y_minimizada():
+    from core.linkedin_harvester import maximizada_y_minimizada
+
+    class _Cdp:
+        def __init__(self):
+            self.estados = []
+
+        def send(self, metodo, params=None):
+            if metodo == "Browser.getWindowForTarget":
+                return {"windowId": 7}
+            self.estados.append(params["bounds"]["windowState"])
+
+        def detach(self):
+            pass
+
+    cdp = _Cdp()
+
+    class _Contexto:
+        def new_cdp_session(self, _pagina):
+            return cdp
+
+    maximizada_y_minimizada(_Contexto(), object())
+    assert cdp.estados == ["maximized", "minimized"]
+    maximizada_y_minimizada(object(), object())  # sin CDP no falla

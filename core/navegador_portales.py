@@ -89,8 +89,10 @@ class LectorPortales:
         self._pw = sync_playwright().start()
         self._contexto = self._pw.chromium.launch_persistent_context(
             user_data_dir=str(self._perfil), channel="msedge", headless=False, chromium_sandbox=True,
-            args=["--start-minimized"], viewport={"width": 1280, "height": 900})
+            args=["--start-minimized"], no_viewport=True)
         self._pagina = self._contexto.pages[0] if self._contexto.pages else self._contexto.new_page()
+        from core.linkedin_harvester import maximizada_y_minimizada
+        maximizada_y_minimizada(self._contexto, self._pagina)
 
     @staticmethod
     def _cargar_en(pagina: Any, url: str, plazo_ms: int, selector: Optional[str] = None,
