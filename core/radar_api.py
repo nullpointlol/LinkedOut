@@ -1380,7 +1380,11 @@ def build_radar_router(get_radar: Callable[[], Any]) -> APIRouter:
         if str(req.get("estado") or "").upper() not in ("MATCH_DIRECTO", "TRANSFERIBLE", "BRECHA_REAL"):
             # Sin estado no hay qué aprender: el análisis quedó incompleto
             raise HTTPException(status_code=409, detail="Ese requisito no tiene estado: volvé a analizar el post")
-        registrar_aprendizaje(req["nombre"], req["estado"], origen="radar", eliminatorio=payload.eliminatorio)
+        # «Me descarta» dice que no lo tenés: nunca guarda como tuyo el MATCH o TRANSFERIBLE del modelo
+        estado = "BRECHA_REAL" if payload.eliminatorio is True else req["estado"]
+        if payload.eliminatorio is True:
+            req.update(estado="BRECHA_REAL", approved=False)
+        registrar_aprendizaje(req["nombre"], estado, origen="radar", eliminatorio=payload.eliminatorio)
         _recalcular_y_persistir_post(post)
 
         # Propagación protegida a otros posts editables con la misma _clave. Corre en un hilo (no frena el portal) y

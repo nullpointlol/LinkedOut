@@ -462,3 +462,15 @@ def test_requisito_con_entrada_basura_en_el_analisis_no_da_500(radar):
     c = TestClient(server.app, raise_server_exceptions=False)
     r = c.post(f"/api/radar/posts/{pid}/requisito", json={"nombre": "SQL"})
     assert r.status_code < 500, r.text
+
+
+def test_me_descarta_guarda_brecha_y_no_el_estado_del_modelo(radar, tmp_path, monkeypatch):
+    from core import aprendizajes
+    monkeypatch.setattr(aprendizajes, "APRENDIZAJES_FILE", tmp_path / "aprendizajes.json")
+    pid = _sembrar_post("ANALIZADA", analisis={"requisitos": [
+        {"nombre": "Docker", "estado": "TRANSFERIBLE", "tipo": "REQUISITO_EXCLUYENTE", "texto": "Docker"}]})
+    c = TestClient(server.app, raise_server_exceptions=False)
+    r = c.post(f"/api/radar/posts/{pid}/requisito", json={"nombre": "Docker", "eliminatorio": True})
+    assert r.status_code == 200, r.text
+    entrada = next(iter(aprendizajes.obtener_aprendizajes().values()))
+    assert entrada["estado"] == "BRECHA_REAL" and entrada["eliminatorio"] is True

@@ -104,11 +104,15 @@ _DESEABLE = re.compile(
     r"no excluyente|ideal\w*|nice to have|advantage\w*|preferred|not required)\b"
 )
 _INGLES = re.compile(r"\b(?:ingles|english)\b")
-_NIVEL_AVANZADO = re.compile(r"\b(?:avanzad\w*|advanced|fluid\w*|fluen\w*|bilingu\w*|c1|c2|nativ\w*|native)\b")
+# Conversacional o más: lo que exige hablarlo (el básico o el técnico de lectura no)
+_NIVEL_AVANZADO = re.compile(
+    r"\b(?:avanzad\w*|advanced|fluid\w*|fluen\w*|bilingu\w*|c1|c2|nativ\w*|native|conversacional\w*|conversational|"
+    r"intermedi\w*|intermediate|upper|b1|b2|oral\w*|hablad\w*|spoken|excelente|muy buen\w*|buen nivel|strong|good|"
+    r"solid\w*|proficien\w*|entrevista en ingles|interview in english)\b")
 
 
 def ingles_avanzado(texto: str) -> bool:
-    """Si el texto exige inglés fluido o avanzado (no como deseable)."""
+    """Si el texto exige inglés conversacional o más (no como deseable)."""
     normalizado = _normalizar(texto or "")
     return bool(_INGLES.search(normalizado) and _NIVEL_AVANZADO.search(normalizado)
                 and not _NO_EXIGIDO.search(normalizado))
@@ -305,7 +309,9 @@ def motivos_descarte(analisis: dict, restricciones: dict) -> list[dict]:
         if (restricciones.get("ingles_avanzado_exigido") is False and req.get("eliminatorio_usuario") is not False
                 and req.get("tipo") == "REQUISITO_EXCLUYENTE" and isinstance(req.get("nombre"), str)):
             cita = req.get("texto") if isinstance(req.get("texto"), str) else req["nombre"]
-            if ingles_avanzado(f"{req['nombre']}. {cita}"):
+            # Una oferta escrita en inglés lo pide aunque no lo nombre (requisito implícito de idioma)
+            if ingles_avanzado(f"{req['nombre']}. {cita}") or (
+                    req.get("implicito") == "idioma" and _INGLES.search(_normalizar(req["nombre"]))):
                 if (req["nombre"], "IDIOMA") not in vistos:
                     vistos.add((req["nombre"], "IDIOMA"))
                     motivos.append({"requisito": req["nombre"], "categoria": "IDIOMA", "texto": cita})
@@ -443,6 +449,9 @@ def _sin_marcas(texto: str) -> str:
                             if unicodedata.category(c) != "Mn").split())
 
 
+_RE_AVISO_LINKEDIN = re.compile(r"We're #?hiring[^.]*?\bin [^.]+\.\s*Apply today[^.]*\.", re.IGNORECASE)
+
+
 def condicion_ubicacion(texto: str, restricciones: dict, contacto_local: str = "") -> "str | None":
     """El motivo si la oferta está en inglés y no da ninguna señal de que acepte candidatos desde donde trabaja
     el candidato; None si está en castellano, si da esa señal o si no hay perfil (no inventa restricciones).
@@ -451,6 +460,8 @@ def condicion_ubicacion(texto: str, restricciones: dict, contacto_local: str = "
     if not _validas(restricciones) or not restricciones or not isinstance(texto, str) or not escrita_en_ingles(texto):
         return None
     from core.triage import _senal_argentina  # import diferido: el clasificador trae el puente del modelo
+    # El aviso automático de LinkedIn («We're hiring … in Argentina. Apply today…») no es la oferta
+    texto = _RE_AVISO_LINKEDIN.sub(" ", texto)
     if contacto_local or _senal_argentina({"texto": texto}):
         return None
     lugares = _lugares_del_perfil(restricciones)

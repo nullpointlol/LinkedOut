@@ -66,7 +66,7 @@ def para_prompt(grupos: Optional[Dict[str, List[Dict[str, str]]]] = None, *, con
         ("sabe", "SABE (MATCH_DIRECTO si el requisito es esto o lo equivalente)"),
         ("en_parte", "SABE EN PARTE (TRANSFERIBLE, nunca MATCH_DIRECTO)"),
         ("no_sabe", "NO SABE (BRECHA_REAL aunque algo del CV se parezca)"),
-        ("descarta", "LO DESCARTA (si la oferta lo exige como excluyente, eliminatorio: true)"),
+        ("descarta", "LO DESCARTA (no lo tiene: BRECHA_REAL; si la oferta lo exige como excluyente, eliminatorio: true)"),
         ("no_descarta", "NO LO DESCARTA (le falte o no, eliminatorio: false)"),
     )
     lineas = []

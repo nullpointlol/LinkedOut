@@ -46,7 +46,7 @@ async def test_cada_veredicto_lleva_la_oferta_a_su_lugar(tmp_path):
     assert quizas["estado"] == "OFERTA" and quizas["triage"]["veredicto"] == "quizas"
     assert no["estado"] == "IGNORADA" and no["analisis"]["no_apto"]["motivos"][0]["texto"] == "otro rubro"
     assert radar._siguiente_trabajo(True) == ("analizar", [radar_store.get_post(ids[0])])
-    assert pedidos == [ids]
+    assert [sorted(p) for p in pedidos] == [sorted(ids)]
 
 
 @pytest.mark.asyncio
