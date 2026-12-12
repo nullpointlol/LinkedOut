@@ -324,7 +324,7 @@ async def _terminar_proceso(process) -> None:
 # Sin cuota de AGY: la llamada no falla, espera y se repite cuando vuelve la cuota (ver `CUOTA`)
 _RE_CUOTA = re.compile(
     r"quota|resource[_ ]?exhausted|\b429\b|rate[ -]?limit|usage limit|too many requests|exceeded your|"
-    r"limit (?:reached|exceeded)|out of credits|insufficient (?:credits|quota)",
+    r"limit (?:reached|exceeded)|hit your [\w -]*limit|out of credits|insufficient (?:credits|quota)",
     re.IGNORECASE)
 _RE_SATURACION = re.compile(r"\b503\b|service unavailable|overloaded|no capacity available", re.IGNORECASE)
 # Sesión de AGY vencida: cada llamada abre la ventana de Google, así que se espera al usuario

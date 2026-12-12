@@ -50,8 +50,11 @@ async def test_haiku_en_modo_texto_devuelve_el_texto(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_limite_de_uso_de_claude_es_falta_de_cuota(monkeypatch):
-    _fingir(monkeypatch, _salida("Claude AI usage limit reached|1765000000", error=True), {})
+@pytest.mark.parametrize("mensaje", ["Claude AI usage limit reached|1765000000",
+                                     "You've hit your 5-hour limit · resets 12:30pm (America/Argentina/Buenos_Aires)",
+                                     "You've hit your weekly limit · resets Mon 9am"])
+async def test_limite_de_uso_de_claude_es_falta_de_cuota(monkeypatch, mensaje):
+    _fingir(monkeypatch, _salida(mensaje, error=True), {})
     with pytest.raises(CuotaAgotada):
         await AntigravityBridge(model="claude-haiku-5-5")._ejecutar_prompt("x")
 
