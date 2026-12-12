@@ -12,7 +12,7 @@ from core.aprendizajes import aplicar_aprendizajes_a_requisitos
 from core.competencias import para_prompt as competencias_para_prompt
 from core.bridge import AntigravityBridge, radar_agy_cwd
 from core.cv_guardas import es_requisito_logistico
-from core.descartes import cargar_restricciones, cumple_limite_edad, motivos_descarte
+from core.descartes import cargar_restricciones, cumple_limite_edad, escrita_en_ingles, motivos_descarte
 from core.expander import CapabilityExpanderAgent
 from core.paths import DATA_DIR
 from core.perfil_areas import anios_por_area_en_cache
@@ -270,6 +270,8 @@ Responde ÚNICAMENTE un objeto JSON válido con las claves:
                 result = await self.bridge.run_prompt(prompt, json_mode=True, effort=eff, **extra)
             if isinstance(result, dict) and "requisitos" in result:
                 result["es_oferta"] = False if result.get("es_oferta") is False else True
+                # Escrita en inglés: se trabaja en inglés, diga el nivel que diga el requisito implícito
+                result["escrita_en_ingles"] = escrita_en_ingles(offer_text)
                 tags = result.get("requisitos", [])
                 for t in tags:
                     # El proveedor no puede atribuirse una decisión del usuario.

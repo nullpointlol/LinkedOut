@@ -33,6 +33,7 @@ def test_ingles_avanzado_exigido_descarta(req):
     (_req("Inglés básico", "Inglés básico requerido"), SIN_INGLES),
     (_req("Inglés técnico", "Inglés técnico para lectura de documentación"), SIN_INGLES),
     (_req("Español (idioma de trabajo)", "Buscamos analista") | {"implicito": "idioma"}, SIN_INGLES),
+    (_req("Inglés avanzado", "Inglés avanzado (obligatorio)") | {"implicito": "idioma"}, SIN_INGLES),
     (_req("Inglés fluido"), {}),
     (_req("Inglés fluido") | {"eliminatorio_usuario": False}, SIN_INGLES),
 ])
@@ -44,3 +45,15 @@ def test_el_aviso_automatico_de_linkedin_no_es_senal_de_argentina():
     texto = ("We're #hiring a new Support Specialist in Argentina. Apply today or share this post with your network. "
              "Support Specialist. We are a US company looking for a remote support specialist with strong skills.")
     assert descartes.condicion_ubicacion(texto, {"provincia": "Buenos Aires", "pais": "Argentina"})
+
+
+def test_en_una_oferta_escrita_en_ingles_el_idioma_de_trabajo_descarta_con_cualquier_nivel():
+    req = _req("Inglés avanzado (idioma de trabajo)", "We are hiring a support specialist") | {"implicito": "idioma"}
+    analisis = {"requisitos": [req], "escrita_en_ingles": True}
+    assert [m["categoria"] for m in descartes.motivos_descarte(analisis, SIN_INGLES)] == ["IDIOMA"]
+
+
+def test_la_cita_manda_sobre_el_nombre_del_requisito_de_residencia():
+    perfil = {"residencia": ["buenos aires"], "localidades_permitidas": ["caba"]}
+    req = _req("Radicado en CABA", "Debe estar radicado en Buenos Aires (CABA), Argentina")
+    assert descartes.motivos_descarte({"requisitos": [req]}, perfil) == []

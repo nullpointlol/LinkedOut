@@ -110,6 +110,12 @@ _NIVEL_HABLADO = re.compile(
     r"oral\w*|hablad\w*|spoken|speaking|entrevista\w* en ingles|interview\w* in english)\b")
 
 
+# Un nivel que no exige hablarlo: si la oferta lo declara, decide el nivel y no el idioma de trabajo
+_NIVEL_DECLARADO = re.compile(
+    r"\b(?:intermedi\w*|intermediate|avanzad\w*|advanced|basic\w*|basico|tecnic\w*|technical|b1|b2|c1|upper|"
+    r"lectura|reading)\b")
+
+
 def ingles_conversacional(texto: str) -> bool:
     """Si el texto exige inglés conversacional, fluido, bilingüe u oral (no como deseable)."""
     normalizado = _normalizar(texto or "")
@@ -300,7 +306,9 @@ def motivos_descarte(analisis: dict, restricciones: dict) -> list[dict]:
         if req.get("eliminatorio_usuario") is not False and isinstance(req.get("nombre"), str):
             # Diga lo que diga el modelo (la marcó MATCH_DIRECTO o TRANSFERIBLE en las ofertas 2042 y 11144)
             cita = req.get("texto") if isinstance(req.get("texto"), str) else req["nombre"]
-            if residencia_ajena(f"{req['nombre']}. {cita}", restricciones):
+            # La cita de la oferta manda sobre el nombre que le puso el modelo («Radicado en CABA» resumía
+            # «radicado en Buenos Aires (CABA)»)
+            if residencia_ajena(cita, restricciones):
                 if (req["nombre"], "UBICACION") not in vistos:
                     vistos.add((req["nombre"], "UBICACION"))
                     motivos.append({"requisito": req["nombre"], "categoria": "UBICACION", "texto": cita})
@@ -310,7 +318,8 @@ def motivos_descarte(analisis: dict, restricciones: dict) -> list[dict]:
             cita = req.get("texto") if isinstance(req.get("texto"), str) else req["nombre"]
             # Una oferta escrita en inglés lo pide aunque no lo nombre (requisito implícito de idioma)
             if ingles_conversacional(f"{req['nombre']}. {cita}") or (
-                    req.get("implicito") == "idioma" and _INGLES.search(_normalizar(req["nombre"]))):
+                    req.get("implicito") == "idioma" and _INGLES.search(_normalizar(req["nombre"]))
+                    and (analisis.get("escrita_en_ingles") or not _NIVEL_DECLARADO.search(_normalizar(f"{req['nombre']}. {cita}")))):
                 if (req["nombre"], "IDIOMA") not in vistos:
                     vistos.add((req["nombre"], "IDIOMA"))
                     motivos.append({"requisito": req["nombre"], "categoria": "IDIOMA", "texto": cita})
