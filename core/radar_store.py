@@ -86,17 +86,18 @@ _STATE_COLUMNS = {
     "desired_running", "estado", "estado_detalle", "next_cycle_at", "umbral_match",
     "tope_posts_dia", "tope_envios_dia", "contadores_dia", "fecha_contadores",
     "ciclos_vacios_consecutivos", "envios_pausados", "backlog_activo", "generacion_pausada", "analisis_pausado",
-    "modo_serie", "agy_serie_hasta", "agy_historial", "feed_activo", "busquedas_activas", "ronda_leidas",
+    "clasificacion_pausada", "modo_serie", "agy_serie_hasta", "agy_historial", "feed_activo", "busquedas_activas", "ronda_leidas",
 }
 _STATE_BOOL_COLUMNS = (
     "desired_running", "envios_pausados", "backlog_activo", "generacion_pausada", "analisis_pausado", "modo_serie",
-    "feed_activo", "busquedas_activas",
+    "feed_activo", "busquedas_activas", "clasificacion_pausada",
 )
 _STATE_JSON_COLUMNS = ("contadores_dia", "agy_historial", "ronda_leidas")
 _STATE_MIGRATION_COLUMNS = (
     ("backlog_activo", "INTEGER DEFAULT 1"),
     ("generacion_pausada", "INTEGER DEFAULT 0"),
     ("analisis_pausado", "INTEGER DEFAULT 0"),
+    ("clasificacion_pausada", "INTEGER DEFAULT 0"),
     ("modo_serie", "INTEGER DEFAULT 0"),
     ("agy_serie_hasta", "REAL"),
     ("agy_historial", "TEXT DEFAULT '[]'"),

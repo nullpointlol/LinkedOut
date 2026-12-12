@@ -1,4 +1,4 @@
-"""Pausar análisis: la cosecha sigue, pero no se clasifica ni se analiza nada."""
+"""Pausar primer filtro y análisis completo: la cosecha sigue, pero no se clasifica ni se analiza nada."""
 from core import radar_store
 from core.radar import RadarLoop
 
@@ -8,14 +8,16 @@ def _loop():
                      compose_fn=None, send_fn=None, broadcast=None)
 
 
-def test_con_analisis_pausado_no_toma_trabajo():
+def test_con_filtro_y_analisis_pausados_no_toma_trabajo():
     radar_store.insert_post_if_new({"urn": "urn:li:activity:pausa-1", "texto": "Buscamos QA. CV a rrhh@acme.test",
                                     "emails": ["rrhh@acme.test"], "links": []}, "qa", "busqueda")
     loop = _loop()
     assert loop._siguiente_trabajo(todo=True) is not None
     radar_store.update_radar_state(analisis_pausado=True)
+    assert loop._siguiente_trabajo(todo=True)[0] == "clasificar"  # el primer filtro sigue
+    radar_store.update_radar_state(clasificacion_pausada=True)
     assert loop._siguiente_trabajo(todo=True) is None
-    radar_store.update_radar_state(analisis_pausado=False)
+    radar_store.update_radar_state(analisis_pausado=False, clasificacion_pausada=False)
     assert loop._siguiente_trabajo(todo=True) is not None
 
 

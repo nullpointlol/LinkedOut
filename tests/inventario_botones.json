@@ -546,6 +546,11 @@
       "texto": "Reanudar"
     },
     {
+      "clave": "#radarClasificacionBtn",
+      "vista": "radar",
+      "texto": "Pausar"
+    },
+    {
       "clave": "#radarAnalisisBtn",
       "vista": "radar",
       "texto": "Pausar"

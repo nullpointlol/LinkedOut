@@ -13,9 +13,9 @@ pytestmark = [pytest.mark.ui, pytest.mark.timeout(240)]
 
 CONTAR = "() => Number(document.querySelector('#radarFiltros [data-estado=PENDIENTES] [data-count]').textContent)"
 AVISOS = {
-    "analisis": "El análisis está en pausa: reanudalo en Procesos",
+    "analisis": "El análisis completo está en pausa: reanudalo en Procesos",
     "generacion": "La generación de CV y mail está en pausa: reanudala en Procesos",
-    "ambas": "El análisis y la generación de CV y mail están en pausa: reanudalos en Procesos",
+    "ambas": "El análisis completo y la generación de CV y mail están en pausa: reanudalos en Procesos",
 }
 
 

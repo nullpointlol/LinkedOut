@@ -199,7 +199,7 @@ def test_panel_de_procesos_sin_secciones_confusas():
         assert viejo not in js and viejo not in html, viejo
     # Nombres de la hoja rediseñada: antes «Análisis de ofertas», «Cola prioritaria» y
     # «Cola de fondo»
-    for fila in ("Analizar ofertas", "CV y mail urgentes", "CV y mail del resto"):
+    for fila in ("Primer filtro", "Análisis completo", "CV y mail urgentes", "CV y mail del resto"):
         assert fila in html
     assert 'id="radarGeneracionEstado"' in html and 'id="radarAnalisisEstado"' in html
     orden = [js.index(x) for x in ("renderColas(lista, data.colas", "'Por clasificar o analizar'",

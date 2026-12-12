@@ -816,11 +816,19 @@
             </div>
             <!-- Cuentas de LinkedIn: una línea de estado por cuenta (cuál busca ahora, cuál está en pausa) -->
             <div id="radarCuentasProcesos" hidden class="proc-cuentas" aria-label="Cuentas de LinkedIn"></div>
+            <div class="proc-fila-control" id="radarFilaClasificacion">
+              <div class="proc-fila-texto">
+                <span class="proc-fila-nombre">Primer filtro</span>
+                <span id="radarClasificacionEstado" class="proc-estado"></span>
+                <span class="proc-fila-detalle" title="Clasifica lo que encuentra y decide sí, quizás o no">Clasifica lo que encuentra y decide sí, quizás o no</span>
+              </div>
+              <button type="button" id="radarClasificacionBtn" class="btn btn-sm proc-accion">Pausar</button>
+            </div>
             <div class="proc-fila-control" id="radarFilaAnalisis">
               <div class="proc-fila-texto">
-                <span class="proc-fila-nombre">Analizar ofertas</span>
+                <span class="proc-fila-nombre">Análisis completo</span>
                 <span id="radarAnalisisEstado" class="proc-estado"></span>
-                <span class="proc-fila-detalle" title="Clasifica y puntúa lo que encuentra">Clasifica y puntúa lo que encuentra</span>
+                <span class="proc-fila-detalle" title="Puntúa entera cada preseleccionada">Puntúa entera cada preseleccionada</span>
               </div>
               <button type="button" id="radarAnalisisBtn" class="btn btn-sm proc-accion">Pausar</button>
             </div>

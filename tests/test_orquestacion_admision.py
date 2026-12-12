@@ -1231,6 +1231,8 @@ const nodos = {
   'radarProcesosCerrar': crearNodo('radarProcesosCerrar', 'button'),
   'radarGeneracionBtn': crearNodo('radarGeneracionBtn', 'button'),
   'radarAnalisisBtn': crearNodo('radarAnalisisBtn', 'button'),
+  'radarClasificacionBtn': crearNodo('radarClasificacionBtn', 'button'),
+  'radarClasificacionEstado': crearNodo('radarClasificacionEstado'),
   'radarLista': crearNodo('radarLista'),
   'radarListaFeed': crearNodo('radarListaFeed'),
   'radarTabs': crearNodo('radarTabs'),

@@ -99,3 +99,28 @@ async def test_lee_el_formato_compacto_de_filas():
 
     r = await veredicto_lote([{"id": 1, "texto": "a"}, {"id": 2, "texto": "b"}], "exp", bridge=_Puente())
     assert (r[1]["v"], r[2]["v"], r[2]["bloqueo"]) == ("si", "no", "UBICACION")
+
+
+@pytest.mark.asyncio
+async def test_el_primer_filtro_y_el_analisis_completo_se_pausan_por_separado(tmp_path):
+    radar = make_radar(tmp_path)
+    nuevo = crear_post(1, estado="NUEVO")
+    sin_veredicto = crear_post(2, estado="OFERTA")
+    elegida = crear_post(3, estado="OFERTA")
+    radar_store.update_post(elegida, triage={**radar_store.get_post(elegida)["triage"], "veredicto": "si"})
+
+    async def veredicto(posts):
+        return {}
+    radar._veredicto_fn = veredicto
+    radar_store.update_radar_state(analisis_pausado=True, clasificacion_pausada=False)
+    assert radar._siguiente_trabajo(True)[0] == "clasificar"
+    radar_store.update_post(nuevo, estado="DESCARTADO")
+    trabajo = radar._siguiente_trabajo(True)
+    assert trabajo[0] == "veredicto" and [p["id"] for p in trabajo[1]] == [sin_veredicto]
+
+    radar_store.update_radar_state(analisis_pausado=False, clasificacion_pausada=True)
+    assert radar._siguiente_trabajo(True) == ("analizar", [radar_store.get_post(elegida)])
+
+    radar_store.update_radar_state(analisis_pausado=True, clasificacion_pausada=True)
+    assert radar._siguiente_trabajo(True) is None
+    radar_store.update_radar_state(analisis_pausado=False, clasificacion_pausada=False)

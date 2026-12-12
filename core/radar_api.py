@@ -1016,9 +1016,18 @@ def build_radar_router(get_radar: Callable[[], Any]) -> APIRouter:
         await _notificar(radar)
         return _status(get_radar())
 
+    @router.post("/clasificacion")
+    async def radar_clasificacion(payload: GeneracionIn, radar: Any = Depends(radar_dep)):
+        """Pausa o reanuda el primer filtro (clasificación y veredicto); la cosecha del Radar sigue."""
+        radar_store.update_radar_state(clasificacion_pausada=payload.pausada)
+        if not payload.pausada:
+            await radar.wake_processing()
+        await _notificar(radar)
+        return _status(get_radar())
+
     @router.post("/analisis")
     async def radar_analisis(payload: GeneracionIn, radar: Any = Depends(radar_dep)):
-        """Pausa o reanuda la clasificación y el análisis; la cosecha del Radar sigue."""
+        """Pausa o reanuda el análisis completo de las preseleccionadas; la cosecha del Radar sigue."""
         radar_store.update_radar_state(analisis_pausado=payload.pausada)
         if not payload.pausada:
             await radar.wake_processing()

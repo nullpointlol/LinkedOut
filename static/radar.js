@@ -720,8 +720,8 @@
   // Oferta cargada a mano con el análisis o la generación en pausa: la pausa se respeta y se
   // avisa, con un botón a Procesos, donde se reanuda. La oferta queda en «Por analizar».
   function textoAvisoPausa(analisis, generacion) {
-    if (analisis && generacion) return 'El análisis y la generación de CV y mail están en pausa: reanudalos en Procesos';
-    if (analisis) return 'El análisis está en pausa: reanudalo en Procesos';
+    if (analisis && generacion) return 'El análisis completo y la generación de CV y mail están en pausa: reanudalos en Procesos';
+    if (analisis) return 'El análisis completo está en pausa: reanudalo en Procesos';
     if (generacion) return 'La generación de CV y mail está en pausa: reanudala en Procesos';
     return '';
   }
@@ -886,6 +886,10 @@
     const esperando = (n) => (Number(n) > 0 ? ` · ${Number(n)} esperando` : '');
     const enCola = S.estado.cola || {};
     // Hoja Procesos: cada fila dice en texto en qué está y su botón, lo que hace
+    const filtroPausado = !!S.estado.clasificacion_pausada;
+    pintarAccion($('radarClasificacionBtn'), filtroPausado);
+    pintarEstado($('radarClasificacionEstado'),
+      filtroPausado ? 'En pausa' : cuotaAgotada ? 'Esperando cuota' : 'Corriendo', filtroPausado || cuotaAgotada ? 'pausa' : 'activo');
     pintarAccion($('radarAnalisisBtn'), analisisPausado);
     pintarEstado($('radarAnalisisEstado'),
       (analisisPausado ? 'En pausa' : cuotaAgotada ? 'Esperando cuota' : 'Corriendo') + esperando(enCola.analizando),
@@ -1318,6 +1322,19 @@
     btn.disabled = true;
     try {
       const r = await api('POST', '/generacion', { pausada: !S.estado.generacion_pausada });
+      if (r.ok && r.data) onStatus(r.data);
+      await cargarProcesos();
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function alternarClasificacion() {
+    const btn = $('radarClasificacionBtn');
+    if (!btn) return;
+    btn.disabled = true;
+    try {
+      const r = await api('POST', '/clasificacion', { pausada: !S.estado.clasificacion_pausada });
       if (r.ok && r.data) onStatus(r.data);
       await cargarProcesos();
     } finally {
@@ -4374,6 +4391,7 @@
     if ($('radarBacklogBtn')) $('radarBacklogBtn').addEventListener('click', alternarBacklog);
     if ($('radarGeneracionBtn')) $('radarGeneracionBtn').addEventListener('click', alternarGeneracion);
     if ($('radarAnalisisBtn')) $('radarAnalisisBtn').addEventListener('click', alternarAnalisis);
+    if ($('radarClasificacionBtn')) $('radarClasificacionBtn').addEventListener('click', alternarClasificacion);
     if ($('radarLimpiezaBtn')) $('radarLimpiezaBtn').addEventListener('click', limpiarViejas);
     for (const [id] of INTERRUPTORES) {
       if ($(id)) $(id).addEventListener('click', () => alternarInterruptor(id));

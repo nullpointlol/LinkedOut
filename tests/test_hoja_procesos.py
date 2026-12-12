@@ -28,7 +28,7 @@ from tests.test_ui_navegador import _abrir, _vista, navegador, portal  # noqa: F
 
 pytestmark = [pytest.mark.ui, pytest.mark.timeout(240)]
 
-FILAS = ["radarFeedSwitch", "radarBusquedasSwitch", "radarAnalisisBtn", "radarGeneracionBtn", "radarBacklogBtn"]
+FILAS = ["radarFeedSwitch", "radarBusquedasSwitch", "radarClasificacionBtn", "radarAnalisisBtn", "radarGeneracionBtn", "radarBacklogBtn"]
 
 MEDIR_FILAS = """() => [...document.querySelectorAll('#radarProcesosPanel .proc-fila-control')].map(f => {
   const botones = [...f.querySelectorAll('button')];
@@ -75,8 +75,8 @@ def test_secciones_fichas_y_un_solo_tipo_de_control(navegador, portal, ancho):  
         assert all(f[1].replace("/", "").replace("—", "0").isdigit() for f in fichas), fichas
         assert page.locator("#radarProcesosPanel [role=switch]").count() == 0
         filas = page.evaluate(MEDIR_FILAS)
-        assert [f["id"] for f in filas[:5]] == FILAS, filas
-        portales = [f for f in filas[5:]]
+        assert [f["id"] for f in filas[:6]] == FILAS, filas
+        portales = [f for f in filas[6:]]
         assert len(portales) >= 2, filas
         for f in filas:
             assert f["n"] == 1 and f["boton"] in ("Pausar", "Reanudar", "Limpiar"), f
@@ -103,13 +103,15 @@ def test_secciones_fichas_y_un_solo_tipo_de_control(navegador, portal, ancho):  
 
 
 @pytest.mark.parametrize("boton,campo,pausado_si", [
+    ("radarClasificacionBtn", "clasificacion_pausada", True),
     ("radarAnalisisBtn", "analisis_pausado", True),
     ("radarGeneracionBtn", "generacion_pausada", True),
     ("radarBacklogBtn", "backlog_activo", False),  # la cola de fondo se guarda al revés: activa o no
 ])
 def test_cada_boton_hace_lo_que_dice(navegador, portal, boton, campo, pausado_si):  # noqa: F811
     base, _ = portal
-    radar_store.update_radar_state(analisis_pausado=False, generacion_pausada=False, backlog_activo=True)
+    radar_store.update_radar_state(analisis_pausado=False, clasificacion_pausada=False, generacion_pausada=False,
+                                   backlog_activo=True)
     contexto, page, errores = _abrir(navegador, base, 1280)
     try:
         _abrir_hoja(page)

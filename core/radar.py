@@ -1678,8 +1678,11 @@ class RadarLoop:
         perfil (las que ya no están en el archivo, al final); en cada nivel clasificar `NUEVO` antes de analizar
         `OFERTA`, ordenando por email, rol y fecha descendente.
         Con `todo=False` (radar detenido) cuenta lo priorizado y los manuales.
-        Con `analisis_pausado` no toma nada: la cosecha sigue guardando posts `NUEVO`."""
-        if radar_store.get_radar_state().get("analisis_pausado"):
+        Con `clasificacion_pausada` no clasifica ni da veredicto; con `analisis_pausado` no analiza entero.
+        Con los dos no toma nada: la cosecha sigue guardando posts `NUEVO`."""
+        estado = radar_store.get_radar_state()
+        sin_filtro, sin_analisis = bool(estado.get("clasificacion_pausada")), bool(estado.get("analisis_pausado"))
+        if sin_filtro and sin_analisis:
             return None
         corriendo = todo
 
@@ -1706,24 +1709,25 @@ class RadarLoop:
         en_mitades = {i for ids in self._mitades for i in ids}
         niveles = sorted({nivel(p) for p in nuevos} | {nivel(p) for p in ofertas})
         for n in niveles:
-            mitad = next((ids for ids in self._mitades if nivel(por_id[ids[0]]) == n), None)
+            mitad = None if sin_filtro else next((ids for ids in self._mitades if nivel(por_id[ids[0]]) == n), None)
             if mitad is not None:
                 self._mitades.remove(mitad)
                 return "clasificar", [por_id[i] for i in mitad]
             lote = sorted(
                 (p for p in nuevos if nivel(p) == n and p["id"] not in en_mitades), key=clave_analisis
             )[:LOTE_TRIAGE]
-            if lote:
+            if lote and not sin_filtro:
                 return "clasificar", lote
 
             pendientes = sorted((p for p in ofertas if nivel(p) == n), key=clave_analisis)
             if self._veredicto_fn is not None:
                 completos = [p for p in pendientes if _va_al_analisis_completo(p)]
-                if completos:
+                if completos and not sin_analisis:
                     return "analizar", completos[:1]
-                if pendientes:
-                    return "veredicto", pendientes[:LOTE_VEREDICTO]
-            elif pendientes:
+                sin_veredicto = [p for p in pendientes if not _va_al_analisis_completo(p)]
+                if sin_veredicto and not sin_filtro:
+                    return "veredicto", sin_veredicto[:LOTE_VEREDICTO]
+            elif pendientes and not sin_analisis:
                 return "analizar", pendientes[:1]
         return None
 
