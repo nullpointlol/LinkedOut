@@ -17,7 +17,7 @@ from tests.test_ui_navegador import _abrir, _sembrar_radar, navegador, portal  #
 pytestmark = [pytest.mark.ui, pytest.mark.timeout(240)]
 
 ESTADOS = [("RELEVANTES", "Relevantes"), ("PENDIENTES", "Sin clasificar"), ("PRESELECCION", "Preseleccionadas"),
-           ("ANALIZADA", "Esperan CV"), ("GENERANDO", "Generando"), ("LISTO", "Listas"), ("ENVIADO", "Enviadas"),
+           ("REVISAR", "Revisar"), ("ANALIZADA", "Esperan CV"), ("GENERANDO", "Generando"), ("LISTO", "Listas"), ("ENVIADO", "Enviadas"),
            ("IGNORADA", "Ignoradas"), ("DESCARTADO", "Descartadas"), ("ERROR", "Con error"), ("TODOS", "Todas")]
 
 MEDIR_LINEA = """() => {

@@ -346,6 +346,11 @@
       "texto": "Preseleccionadas 0"
     },
     {
+      "clave": "[data-estado=\"REVISAR\"]",
+      "vista": "radar",
+      "texto": "Revisar 0"
+    },
+    {
       "clave": "[data-estado=\"ANALIZADA\"]",
       "vista": "radar",
       "texto": "Esperan CV 0"

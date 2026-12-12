@@ -22,7 +22,7 @@
   // La lista de cada sección se guarda en memoria: volver a una sección la dibuja al instante y solo se
   // pide de nuevo pasado este tiempo (los eventos SSE la mantienen al día mientras tanto)
   const VIGENCIA_CACHE_MS = 60000;
-  const FILTROS = ['RELEVANTES', 'PENDIENTES', 'PRESELECCION', 'ANALIZADA', 'GENERANDO', 'LISTO', 'ENVIADO', 'IGNORADA', 'DESCARTADO', 'ERROR', 'TODOS'];
+  const FILTROS = ['RELEVANTES', 'PENDIENTES', 'PRESELECCION', 'REVISAR', 'ANALIZADA', 'GENERANDO', 'LISTO', 'ENVIADO', 'IGNORADA', 'DESCARTADO', 'ERROR', 'TODOS'];
   // Estados en los que el post ya tiene (o está generando) su CV
   const CON_CV = ['GENERANDO', 'LISTO', 'ENVIANDO', 'ENVIADO'];
   const ALCANCES_FILTRO = ['TODAS', 'ARGENTINA', 'EXTERIOR_COMPATIBLE'];
@@ -46,7 +46,7 @@
     ENVIADO: { texto: 'Enviada', sub: '' },
     DESCARTADO: { texto: 'Descartada', sub: '' },
     ERROR: { texto: 'Error', sub: '' },
-    REVISAR: { texto: 'A revisar', sub: '' },
+    REVISAR: { texto: 'Revisar', sub: '' },
     IGNORADA: { texto: 'Ignorada', sub: '' },
   };
   // LISTO y aprobado: el mail espera su turno en el ritmo de envíos del Radar
@@ -3082,7 +3082,8 @@
       case 'ENVIANDO': return 'Enviando…';
       case 'ENVIADO': return etiquetaEstado(p).texto + (p.sent_at ? ' · ' + formatearFecha(p.sent_at) : '');
       case 'DESCARTADO': return p.descarte && p.descarte.largo ? `Descartada: ${p.descarte.largo}.` : 'Descartada.';
-      case 'REVISAR': return 'Ubicación desconocida.';
+      case 'REVISAR': return 'Sin datos para decidir' + (p.motivo_veredicto ? ': ' + p.motivo_veredicto : '') +
+        '. Tocá «Analizar ahora» o descartala.';
       case 'NUEVO': return 'Sin clasificar.';
       case 'OFERTA': return p.veredicto ? 'Preseleccionada: espera el análisis completo.' : 'Sin clasificar.';
       case 'ANALIZANDO': return 'Analizando…';

@@ -1,4 +1,4 @@
-"""Veredicto en lote: «si» y «quizas» van al análisis completo, «no» se ignora."""
+"""Veredicto en lote: «si» y «quizas» van al análisis completo, «no» se ignora y «revisar» queda para el usuario."""
 import pytest
 
 from core import radar_store
@@ -124,3 +124,24 @@ async def test_el_primer_filtro_y_el_analisis_completo_se_pausan_por_separado(tm
     radar_store.update_radar_state(analisis_pausado=True, clasificacion_pausada=True)
     assert radar._siguiente_trabajo(True) is None
     radar_store.update_radar_state(analisis_pausado=False, clasificacion_pausada=False)
+
+
+@pytest.mark.asyncio
+async def test_sin_datos_para_decidir_queda_en_revisar_y_analizar_lo_saca(tmp_path):
+    radar = make_radar(tmp_path)
+    pid = crear_post(1, estado="OFERTA")
+
+    async def veredicto(posts):
+        return {pid: {"v": "revisar", "bloqueo": None, "motivo": "post vacío"}}
+    radar._veredicto_fn = veredicto
+    await radar._ejecutar(radar._siguiente_trabajo(True))
+    post = radar_store.get_post(pid)
+    assert post["estado"] == "REVISAR" and post["analisis"]["motivo_veredicto"] == "post vacío"
+    assert radar._siguiente_trabajo(True) is None
+    await radar.prioritize(pid)
+    assert radar._siguiente_trabajo(True) == ("analizar", [radar_store.get_post(pid)])
+
+
+def test_el_prompt_ofrece_revisar_y_lo_acepta():
+    from core.veredicto import VEREDICTOS, armar_prompt
+    assert "revisar" in VEREDICTOS and '"revisar"' in armar_prompt([{"id": 1, "texto": "x"}], "y", {}, {})

@@ -1883,7 +1883,7 @@ class RadarLoop:
         await self._emitir_post(post_id)
 
     async def _dar_veredicto(self, lote: List[Dict[str, Any]]) -> None:
-        """Una llamada por lote: «si» y «quizas» pasan al análisis completo; «no», ignorada."""
+        """Una llamada por lote: «si» y «quizas» pasan al análisis completo; «no», ignorada; «revisar», a vos."""
         preparados = []
         for post in lote:
             if not self._sigue_en(post["id"], "OFERTA"):
@@ -1925,6 +1925,16 @@ class RadarLoop:
                 self._proc_event.set()
                 continue
             analisis = analisis_de_veredicto(veredicto, triage)
+            if veredicto["v"] == "revisar":
+                # Sin datos para decidir: ni se ignora ni se gasta un análisis completo; la decide el usuario
+                try:
+                    await escribir_post_con_espera(post_id, triage=triage, analisis=analisis, estado="REVISAR",
+                                                   prioridad=0, intentos=0, error=None)
+                except sqlite3.OperationalError as e:
+                    logger.warning(f"[Radar] No se guardó el veredicto del post {post_id}: {e}")
+                    continue
+                await self._emitir_post(post_id)
+                continue
             descartes.aplicar_condicion_ubicacion(analisis, post.get("texto") or "", restricciones, manual=False,
                                                   contacto_local=_senal_argentina(post))
             estado = "IGNORADA" if (analisis.get("no_apto") or {}).get("motivos") and not actual.get("aprobado_at") else "ANALIZADA"

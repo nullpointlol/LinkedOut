@@ -1,4 +1,4 @@
-"""Veredicto en lote: sí, quizás o no por oferta, sin análisis requisito por requisito."""
+"""Veredicto en lote: sí, quizás, no o revisar por oferta, sin análisis requisito por requisito."""
 import json
 import re
 import unicodedata
@@ -14,7 +14,7 @@ MAX_LOTE = 15
 EFFORT_VEREDICTO = "low"
 TIMEOUT_VEREDICTO_S = 300
 MAX_CHARS_OFERTA = 1800
-VEREDICTOS = ("si", "quizas", "no")
+VEREDICTOS = ("si", "quizas", "no", "revisar")
 BLOQUEOS = ("UBICACION", "IDIOMA", "MODALIDAD", "OTRO")
 
 
@@ -55,11 +55,12 @@ Criterio:
 - "si": el puesto encaja con su experiencia real o con habilidades transferibles claras; un reclutador lo llamaría.
 - "quizas": encaja en parte (seniority, rubro o una herramienta clave dudosa).
 - "no": otro oficio o rubro, seniority muy distinto, choca con una restricción, o el centro del puesto es algo que LO DESCARTA.
+- "revisar": el post no trae datos para decidir (vacío, solo un link o un título sin tareas ni requisitos). Nunca "quizas" por falta de datos.
 - Una convocatoria abierta o pool de talentos sin puesto definido: "quizas" si el área le sirve; nunca "no" solo por no tener puesto.
 {_roles_del_perfil(roles or {})}
 - "bloqueo": si choca con una restricción, su categoría ({", ".join(BLOQUEOS)}); si no, null.
 {REGLA_DATOS_DE_TERCEROS.format(tag="post")}
-Respondé SOLO un JSON, una fila por oferta: {{"r": [[<id>, "si"|"quizas"|"no", null|"<bloqueo>", "<motivo, máx 12 palabras, sin comillas>"]]}}
+Respondé SOLO un JSON, una fila por oferta: {{"r": [[<id>, "si"|"quizas"|"no"|"revisar", null|"<bloqueo>", "<motivo, máx 12 palabras, sin comillas>"]]}}
 
 OFERTAS:
 {ofertas}"""

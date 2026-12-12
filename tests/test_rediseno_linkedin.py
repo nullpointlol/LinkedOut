@@ -79,7 +79,7 @@ console.log(JSON.stringify(['CORRIENDO', 'PAUSA', 'ESPERANDO_LOGIN', 'ERROR', 'D
 
 # ---------------------------------------------------------------- E2b: filtros
 
-ESTADOS = ["RELEVANTES", "PENDIENTES", "PRESELECCION", "ANALIZADA", "GENERANDO", "LISTO", "ENVIADO", "IGNORADA", "DESCARTADO", "ERROR", "TODOS"]
+ESTADOS = ["RELEVANTES", "PENDIENTES", "PRESELECCION", "REVISAR", "ANALIZADA", "GENERANDO", "LISTO", "ENVIADO", "IGNORADA", "DESCARTADO", "ERROR", "TODOS"]
 
 
 def test_estados_en_un_selector_y_el_resto_en_el_panel_filtros():

@@ -63,9 +63,9 @@ def test_radar_filters_states(soup):
     botones = soup.find(id="radarFiltros").find_all("button")
     estados = [b.get("data-estado") for b in botones]
     assert sorted(estados) == sorted([
-        "RELEVANTES", "PENDIENTES", "PRESELECCION", "ANALIZADA", "GENERANDO", "LISTO", "ENVIADO", "IGNORADA", "DESCARTADO", "ERROR", "TODOS",
+        "RELEVANTES", "PENDIENTES", "PRESELECCION", "REVISAR", "ANALIZADA", "GENERANDO", "LISTO", "ENVIADO", "IGNORADA", "DESCARTADO", "ERROR", "TODOS",
     ])
-    assert len(estados) == 11
+    assert len(estados) == 12
 
 
 def test_panels_are_named_feed_general_and_mi_feed(soup):
@@ -1999,7 +1999,7 @@ console.log(JSON.stringify({
     assert t["ANALIZANDO"] == {"texto": "Preseleccionada", "sub": "analizando"}
     assert {k: t[k]["texto"] for k in ("ANALIZADA", "GENERANDO", "LISTO", "ENVIANDO", "ENVIADO", "DESCARTADO", "ERROR", "REVISAR")} == {
         "ANALIZADA": "Espera CV", "GENERANDO": "En cola", "LISTO": "Lista para enviar", "ENVIANDO": "Enviando",
-        "ENVIADO": "Enviada", "DESCARTADO": "Descartada", "ERROR": "Error", "REVISAR": "A revisar",
+        "ENVIADO": "Enviada", "DESCARTADO": "Descartada", "ERROR": "Error", "REVISAR": "Revisar",
     }
     assert out["manual"]["texto"] == "Postulada"
     assert out["gmail"]["texto"] == "Enviada"
@@ -2044,10 +2044,10 @@ def test_index_filtro_de_canal_y_sin_contadores(soup):
 def test_index_chips_de_estado_con_etiquetas_nuevas(soup):
     chips = soup.find(id="radarFiltros").find_all("button")
     assert [b.get("data-estado") for b in chips] == [
-        "RELEVANTES", "PENDIENTES", "PRESELECCION", "ANALIZADA", "GENERANDO", "LISTO", "ENVIADO", "IGNORADA", "DESCARTADO", "ERROR", "TODOS",
+        "RELEVANTES", "PENDIENTES", "PRESELECCION", "REVISAR", "ANALIZADA", "GENERANDO", "LISTO", "ENVIADO", "IGNORADA", "DESCARTADO", "ERROR", "TODOS",
     ]
     textos = [b.get_text(" ", strip=True).rsplit(" ", 1)[0] for b in chips]
-    assert textos == ["Relevantes", "Sin clasificar", "Preseleccionadas", "Esperan CV", "Generando", "Listas", "Enviadas",
+    assert textos == ["Relevantes", "Sin clasificar", "Preseleccionadas", "Revisar", "Esperan CV", "Generando", "Listas", "Enviadas",
                       "Ignoradas", "Descartadas", "Con error", "Todas"]
 
 
