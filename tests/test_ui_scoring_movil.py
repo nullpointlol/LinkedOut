@@ -1,6 +1,6 @@
 """Scoring del detalle de un post del Radar con navegador real, a 375 y 1200 px.
 
-Un post con «Brecha fuerte» (requisito excluyente duro que falta), «Condición» (requisito logístico) y
+Un post con «Te falta» (requisito excluyente que falta), «Condición» (requisito logístico) y
 «Me descarta» (el control para mandarlo a Ignoradas) se ve completo: cada marca visible, dentro del ancho
 de la pantalla, sin texto cortado, sin superponerse y sin scroll horizontal. Deja una captura en tmp_path.
 """
@@ -42,8 +42,8 @@ MEDIR = """() => {
   const uno = (sel) => { const el = det.querySelector(sel); return el ? {
       ...caja(el), texto: el.textContent.trim(), visible: !!(el.offsetWidth || el.offsetHeight),
       cortado: el.scrollWidth > el.clientWidth + 1} : null; };
-  // Nombre del requisito con «Brecha fuerte»: ninguna palabra se parte en dos renglones
-  const marca = det.querySelector('[data-brecha-fuerte]');
+  // Nombre del requisito con «Te falta»: ninguna palabra se parte en dos renglones
+  const marca = det.querySelector('[data-decision]');
   const nombre = marca ? [...marca.parentElement.children].find((e) => e.textContent.includes('Certificación')) : null;
   let partida = false;
   if (nombre) {
@@ -59,7 +59,7 @@ MEDIR = """() => {
   return {
     ancho: document.documentElement.clientWidth,
     desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    brecha: uno('[data-brecha-fuerte]'),
+    brecha: uno('[data-decision]'),
     descarta: uno('[data-descarte-req]'),
     palabraPartida: partida,
     condicion: condicion ? {...caja(condicion), texto: condicion.textContent.trim(),
@@ -74,7 +74,7 @@ def _superpuestos(a, b) -> bool:
 
 
 @pytest.mark.parametrize("ancho", ANCHOS)
-def test_detalle_con_brecha_fuerte_condicion_y_me_descarta_se_ve_entero(navegador, portal, ancho, tmp_path):
+def test_detalle_con_falta_condicion_y_me_descarta_se_ve_entero(navegador, portal, ancho, tmp_path):
     base, _ = portal
     pid = _sembrar()
     contexto, page, errores = _abrir(navegador, base, ancho)
@@ -84,7 +84,7 @@ def test_detalle_con_brecha_fuerte_condicion_y_me_descarta_se_ve_entero(navegado
         # Sin plazo propio: el de _abrir (15 s), holgado para la suite en paralelo
         # renderDetalle reescribe el detalle cuando llega el texto completo: si el nodo se reemplaza durante el
         # scroll, el localizador se resuelve de nuevo (antes fallaba a veces con «not attached to the DOM»)
-        brecha = page.locator("#radarDetallePost [data-brecha-fuerte]").first
+        brecha = page.locator("#radarDetallePost [data-decision]").first
         for intento in range(5):
             try:
                 brecha.wait_for()
@@ -96,7 +96,7 @@ def test_detalle_con_brecha_fuerte_condicion_y_me_descarta_se_ve_entero(navegado
                 page.wait_for_timeout(200)
         m = page.evaluate(MEDIR)
         assert m["desborde"] <= 0, f"scroll horizontal de {m['desborde']} px a {ancho} px"
-        for clave, texto in (("brecha", "Brecha fuerte"), ("condicion", "Condición"), ("descarta", "Me descarta")):
+        for clave, texto in (("brecha", "Te falta"), ("condicion", "Condición"), ("descarta", "Me descarta")):
             el = m[clave]
             assert el is not None, f"falta «{texto}» a {ancho} px"
             assert el["visible"] and el["texto"] == texto, el

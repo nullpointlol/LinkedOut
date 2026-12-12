@@ -2835,6 +2835,11 @@
     return partes.join('');
   }
 
+  const DECISION_REQUISITO = {
+    descarta: { texto: 'Te descarta', clase: 'chip-danger', titulo: 'Por este requisito la oferta no es apta' },
+    falta: { texto: 'Te falta', clase: 'chip-warn', titulo: 'Excluyente que no tenés: no descarta la oferta' },
+  };
+
   function renderRequisitos(cont, p) {
     const reqs = requisitosPost(p);
     if (!Array.isArray(reqs) || !reqs.length) return;
@@ -2867,23 +2872,23 @@
         }
         fila.appendChild(btnReq);
       }
-      // .req-nombre (flex-basis 10rem): en el celular, «Brecha fuerte» y «Me descarta» bajan a otro renglón antes de
+      // .req-nombre (flex-basis 10rem): en el celular, la decisión y «Me descarta» bajan a otro renglón antes de
       // que el nombre quede tan angosto que parta palabras (overflow-wrap:anywhere queda solo para links largos)
       fila.appendChild(elemento('span', 'req-nombre', r.nombre || ''));
 
-      if (r.dura && r.estado === 'BRECHA_REAL') {
-        const marcaDura = elemento('span', 'chip chip-danger', 'Brecha fuerte');
-        marcaDura.setAttribute('data-brecha-fuerte', '');
-        if (r.justificacion) {
-          marcaDura.setAttribute('title', r.justificacion);
-          marcaDura.title = r.justificacion;
-        }
-        fila.appendChild(marcaDura);
+      // La decisión la toma el servidor: «descarta» (la oferta no es apta) o «falta» (excluyente que no tenés)
+      const decision = DECISION_REQUISITO[r.decision];
+      if (decision) {
+        const marca = elemento('span', 'chip ' + decision.clase, decision.texto);
+        marca.setAttribute('data-decision', r.decision);
+        marca.setAttribute('title', decision.titulo);
+        marca.title = decision.titulo;
+        fila.appendChild(marca);
       }
 
       const confirmado = motivos.some((m) => m.requisito === r.nombre);
       const marcado = r.eliminatorio_usuario === true || (r.eliminatorio_usuario !== false && confirmado);
-      // «Me descarta» en toda brecha no logística: manda la oferta a Ignoradas y aprende, sin volverla «Brecha fuerte»
+      // «Me descarta» en toda brecha no logística: manda la oferta a Ignoradas y aprende, sin cambiar su decisión
       const visibleDescarte = !cerrado && (marcado || (r.estado === 'BRECHA_REAL' && !r.logistico));
       if (visibleDescarte) {
         // Marcado o no lo dice aria-pressed (radar.css lo pinta con el tono de error)

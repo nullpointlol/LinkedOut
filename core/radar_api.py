@@ -47,7 +47,7 @@ MAX_ENTERO_SQLITE = 2**63 - 1
 IdSqlite = Annotated[int, ParametroRuta(ge=-MAX_ENTERO_SQLITE - 1, le=MAX_ENTERO_SQLITE)]
 EnteroSqlite = Annotated[int, Field(ge=-MAX_ENTERO_SQLITE - 1, le=MAX_ENTERO_SQLITE)]
 
-from core import acceso_remoto, auditoria_envio, database, descartes, radar_store, revision_store
+from core import acceso_remoto, auditoria_envio, database, descartes, prioridades, radar_store, revision_store
 from core.prioridades import texto_capturado
 from core.aprendizajes import _clave as clave_requisito, registrar_aprendizaje
 from core.descartes import motivos_descarte
@@ -716,6 +716,7 @@ def _detalle(post_id: int) -> Dict[str, Any]:
         post.update(_campos_auditoria(reporte))
     if post.get("estado") == "DESCARTADO":
         post["descarte"] = motivo_descarte(post)
+    prioridades.decidir_requisitos(post.get("analisis"))
     return post
 
 

@@ -252,14 +252,14 @@ console.log(JSON.stringify({
         return
 
     # Defecto:
-    # 1. Dura activa en BRECHA_REAL muestra marca visible 'Brecha fuerte', title=justificacion mediante textContent/setAttribute
-    # 2. Dura en MATCH_DIRECTO o TRANSFERIBLE NO muestra 'Brecha fuerte' (inactiva)
+    # 1. La decisión del servidor se muestra como chip («Te descarta») con su explicación en el title
+    # 2. Sin decisión no hay chip, tenga o no marca dura
     # 3. Payload HTML en nombre y justificación no interpola HTML (sin innerHTML con datos)
     # 4. Ícono de aprendido es >= 12 px (text-xs, no text-[8px])
     out = node("""
 const xssPayload = '<img src=x onerror=alert(1)>';
 const reqs = [
-  {nombre: 'DevOps ' + xssPayload, estado: 'BRECHA_REAL', tipo: 'REQUISITO_EXCLUYENTE', dura: 'anios', justificacion: 'Pide 5 años ' + xssPayload, aprendido: true},
+  {nombre: 'DevOps ' + xssPayload, estado: 'BRECHA_REAL', tipo: 'REQUISITO_EXCLUYENTE', dura: 'anios', decision: 'descarta', justificacion: 'Pide 5 años ' + xssPayload, aprendido: true},
   {nombre: 'Salesforce', estado: 'MATCH_DIRECTO', tipo: 'REQUISITO_EXCLUYENTE', dura: 'nucleo', justificacion: 'Herramienta principal'},
   {nombre: 'PMP', estado: 'TRANSFERIBLE', tipo: 'REQUISITO_DESEABLE', dura: 'cert', justificacion: 'Certificación PMP'}
 ];
@@ -270,7 +270,7 @@ const detail = document.getElementById('radarDetallePost');
 const rows = all(detail).filter(n => n.tag === 'li');
 
 const rowData = rows.map(r => {
-  const marcasDuras = all(r).filter(n => n.textContent === 'Brecha fuerte').map(n => ({
+  const marcasDuras = all(r).filter(n => n.textContent === 'Te descarta' || n.textContent === 'Te falta').map(n => ({
     tag: n.tag,
     title: n.getAttribute ? n.getAttribute('title') : n.title,
     classes: n.className
@@ -292,17 +292,17 @@ const rowData = rows.map(r => {
 
 console.log(JSON.stringify({rowData}));
 """)
-    # Fila 0: DevOps (BRECHA_REAL + dura='anios')
+    # Fila 0: DevOps (decisión «descarta»)
     r0 = out["rowData"][0]
     assert len(r0["marcasDuras"]) == 1
     m0 = r0["marcasDuras"][0]
-    assert "Pide 5 años <img src=x onerror=alert(1)>" == m0["title"]
+    assert m0["title"] == "Por este requisito la oferta no es apta"
     assert {"chip", "chip-danger"} <= set(m0["classes"].split())  # rediseño E2: chip de 12 px
 
-    # Fila 1: Salesforce (MATCH_DIRECTO con dura='nucleo') -> marca dura INACTIVA
+    # Fila 1: Salesforce (sin decisión) -> sin chip
     assert len(out["rowData"][1]["marcasDuras"]) == 0
 
-    # Fila 2: PMP (TRANSFERIBLE con dura='cert') -> marca dura INACTIVA
+    # Fila 2: PMP (sin decisión) -> sin chip
     assert len(out["rowData"][2]["marcasDuras"]) == 0
 
     # Seguridad contra XSS: ningún <img> fue creado como tag DOM a partir de datos

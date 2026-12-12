@@ -322,3 +322,22 @@ def elegible_automatico(post: dict) -> bool:
     if not aviso_util(post):
         return False
     return True
+
+
+def decidir_requisitos(analisis: dict) -> None:
+    """Pone en cada requisito qué decide: «descarta» (motivo de no apta), «falta» (excluyente que no tenés) o nada."""
+    if not isinstance(analisis, dict) or not isinstance(analisis.get("requisitos"), list):
+        return
+    no_apto = analisis.get("no_apto")
+    motivos = no_apto.get("motivos") if isinstance(no_apto, dict) else None
+    descartan = {m.get("requisito") for m in motivos or [] if isinstance(m, dict)}
+    for req in analisis["requisitos"]:
+        if not isinstance(req, dict):
+            continue
+        if req.get("nombre") in descartan:
+            req["decision"] = "descarta"
+        elif (req.get("estado") == "BRECHA_REAL" and req.get("tipo") == "REQUISITO_EXCLUYENTE"
+              and not req.get("logistico")):
+            req["decision"] = "falta"
+        else:
+            req.pop("decision", None)

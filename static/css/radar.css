@@ -180,7 +180,7 @@
 .det-imagen { min-width: 0; font-size: var(--fs-13); }
 .det-imagen summary { cursor: pointer; color: var(--text-secondary); }
 
-/* Requisitos: estado (botón de 96 px que cicla), nombre, «Brecha fuerte» y «Me descarta» */
+/* Requisitos: estado (botón de 96 px que cicla), nombre, decisión y «Me descarta» */
 .reqs-det { list-style: none; margin: var(--sp-1) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .req { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; font-size: var(--fs-13); }
 .req-estado {

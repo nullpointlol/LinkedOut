@@ -361,7 +361,7 @@ def test_integracion_aprendizaje_antes_de_reglas(tmp_path, monkeypatch):
 
 
 def test_brecha_de_nucleo_explica_su_motivo():
-    """El tooltip de «Brecha fuerte» mostraba la justificación vieja del modelo («…transferible»)."""
+    """El tooltip del requisito mostraba la justificación vieja del modelo («…transferible»)."""
     from core.afinidad_reglas import aplicar_reglas
     reqs = [{"nombre": "Stack MERN", "estado": "TRANSFERIBLE", "tipo": "REQUISITO_EXCLUYENTE",
              "approved": True, "justificacion": "React transferible desde Java"}]
