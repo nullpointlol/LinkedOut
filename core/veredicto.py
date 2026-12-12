@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 
 from core.bridge import AntigravityBridge, radar_agy_cwd
 from core import candidato_datos
+from core.competencias import para_prompt as competencias_para_prompt
 from core.descartes import cargar_restricciones
 from core.prompts_evaluacion import REGLA_DATOS_DE_TERCEROS, delimitar_datos_de_terceros
 
@@ -34,10 +35,12 @@ def _roles_del_perfil(roles: Dict[str, Any]) -> str:
 
 
 def armar_prompt(posts: List[Dict[str, Any]], experiencia: str, restricciones: Dict[str, Any],
-                 roles: Optional[Dict[str, Any]] = None) -> str:
+                 roles: Optional[Dict[str, Any]] = None, competencias: str = "") -> str:
     ofertas = "\n".join(
         f'<oferta id="{int(p["id"])}">\n{delimitar_datos_de_terceros((p.get("texto") or "")[:MAX_CHARS_OFERTA], "post")}\n</oferta>'
         for p in posts)
+    bloque_competencias = (f"COMPETENCIAS DEL CANDIDATO (perfil y lo que decidió en otras ofertas):\n{competencias}\n\n"
+                           if competencias else "")
     return f"""Filtrás ofertas laborales para un candidato. Decidí, para cada oferta, si le conviene postularse.
 
 EXPERIENCIA REAL DEL CANDIDATO:
@@ -45,13 +48,13 @@ EXPERIENCIA REAL DEL CANDIDATO:
 {experiencia}
 \"\"\"
 
-RESTRICCIONES DEL CANDIDATO (lo que excluye; false = no acepta):
+{bloque_competencias}RESTRICCIONES DEL CANDIDATO (lo que excluye; false = no acepta):
 {json.dumps(restricciones, ensure_ascii=False)}
 
 Criterio:
 - "si": el puesto encaja con su experiencia real o con habilidades transferibles claras; un reclutador lo llamaría.
 - "quizas": encaja en parte (seniority, rubro o una herramienta clave dudosa).
-- "no": otro oficio o rubro, seniority muy distinto, o choca con una restricción.
+- "no": otro oficio o rubro, seniority muy distinto, choca con una restricción, o el centro del puesto es algo que LO DESCARTA.
 - Una convocatoria abierta o pool de talentos sin puesto definido: "quizas" si el área le sirve; nunca "no" solo por no tener puesto.
 {_roles_del_perfil(roles or {})}
 - "bloqueo": si choca con una restricción, su categoría ({", ".join(BLOQUEOS)}); si no, null.
@@ -70,7 +73,8 @@ async def veredicto_lote(posts: List[Dict[str, Any]], experiencia: str,
     if not posts:
         return {}
     bridge = bridge or AntigravityBridge(effort=EFFORT_VEREDICTO)
-    prompt = armar_prompt(posts, experiencia, cargar_restricciones(), candidato_datos.roles())
+    prompt = armar_prompt(posts, experiencia, cargar_restricciones(), candidato_datos.roles(),
+                          competencias_para_prompt(con_fuente=False))
     try:
         with radar_agy_cwd() as cwd:
             respuesta = await bridge.run_prompt(prompt, json_mode=True, timeout_seconds=TIMEOUT_VEREDICTO_S,

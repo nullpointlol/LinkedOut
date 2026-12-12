@@ -10,11 +10,10 @@
         ['conocimientos_ausentes', 'Lo que no sabés'], ['reglas_radar', 'Radar de LinkedIn'],
         ['estructura_cv', 'Cargos en el CV'],
         ['reglas_portales', 'Portales'], ['aprendizajes', 'Lo que marcaste en las ofertas'],
-        ['aprendizaje_puntaje', 'Ofertas con puntaje bajo'],
     ];
     // Archivos JSON del perfil que se editan con formulario
     const JSON_FORMULARIO = ['restricciones', 'anios_por_area_creador', 'roles_objetivo', 'stack', 'conocimientos_ausentes',
-        'reglas_radar', 'reglas_portales', 'estructura_cv', 'aprendizaje_puntaje'];
+        'reglas_radar', 'reglas_portales', 'estructura_cv'];
     // Portales: cada portal con sus reglas; si le falta un valor, ese portal no corre y se abre un ticket
     const PORTALES = [['jooble', 'Jooble (API oficial)'], ['indeed', 'Indeed'],
         ['computrabajo', 'Computrabajo (listados públicos)'], ['bumeran', 'Bumeran (con el navegador, como LinkedIn)'],
@@ -303,15 +302,14 @@
             if (esObjeto(st) && Array.isArray(st.coincidencias)) partes.push(plural(st.coincidencias.length, 'habilidad', 'habilidades'));
             const co = dato('conocimientos_ausentes');
             if (esObjeto(co) && Array.isArray(co.conocimientos)) partes.push(`${co.conocimientos.length} que no tenés`);
+            const t = tarjetas.get('aprendizajes');
+            if (t && t.aprendizajes) partes.push(plural(Object.keys(t.aprendizajes).length, 'decisión', 'decisiones'));
         } else if (id === 'busco') {
             const ro = dato('roles_objetivo');
             if (esObjeto(ro) && Array.isArray(ro.roles_objetivo)) partes.push(plural(ro.roles_objetivo.length, 'puesto', 'puestos'));
             if (busquedasDato && Array.isArray(busquedasDato.busquedas)) partes.push(plural(busquedasDato.busquedas.length, 'búsqueda', 'búsquedas'));
         } else if (id === 'cv') {
             partes.push('Voz del mail · cargos · CV general');
-        } else if (id === 'aprendio') {
-            const t = tarjetas.get('aprendizajes');
-            if (t && t.aprendizajes) partes.push(plural(Object.keys(t.aprendizajes).length, 'decisión', 'decisiones'));
         } else if (id === 'automatizacion') {
             partes.push('Avanzado · Radar y portales');
         }
@@ -563,40 +561,6 @@
                 secciones_habilidades: deLineas(secciones.value), lineas_habilidades: entero(lineas.value, 3),
                 titulo_habilidades: tituloH.value.trim(), titulo_habilidades_en: tituloHEn.value.trim()};
         };
-    }
-    // Aprendizaje: qué tienen en común las ofertas con puntaje bajo y no tienen las demás. Solo informa
-    const ORIGEN_TERMINO = {puesto: 'en el puesto', brecha: 'brecha', aviso: 'en el aviso'};
-    function aprendizajePuntaje(t, dato) {
-        t.cuerpo.append(nodo('p', 'Palabras que se repiten en las ofertas con puntaje menor que el umbral y casi no ' +
-            'aparecen en las demás. No descarta nada.'));
-        const umbral = campo(t, t.cuerpo, 'Umbral de puntaje bajo (%)', 'number', dato.umbral ?? '');
-        const minimo = campo(t, t.cuerpo, 'Mínimo de ofertas en que aparece', 'number', dato.min_ofertas ?? '');
-        const lista = nodo('div');
-        t.cuerpo.append(lista);
-        t.contenido = () => JSON.stringify({umbral: Number(umbral.value), min_ofertas: parseInt(minimo.value, 10)});
-        t.confirmar = nuevo => dibujar(t, nuevo);
-        senalesPuntaje(lista);
-    }
-    async function senalesPuntaje(lista) {
-        limpiar(lista);
-        lista.append(nodo('p', 'Calculando…'));
-        try {
-            const r = await pedir('/api/candidato/puntaje-bajo');
-            limpiar(lista);
-            if (r.error) { lista.append(nodo('p', r.error)); return; }
-            lista.append(nodo('p', `${r.bajas} ofertas con puntaje menor que ${r.umbral} %, ${r.resto} con más.`));
-            if (!Array.isArray(r.terminos) || !r.terminos.length) { lista.append(nodo('p', 'Todavía no hay nada en común.')); return; }
-            const ul = nodo('ul', undefined, 'perfil-puntaje-bajo');
-            for (const x of r.terminos) {
-                const ejemplos = Array.isArray(x.ejemplos) && x.ejemplos.length ? ` · ej.: ${x.ejemplos.join('; ')}` : '';
-                ul.append(nodo('li', `«${x.termino}» (${ORIGEN_TERMINO[x.origen] || x.origen}): en ${x.bajas} de puntaje bajo ` +
-                    `y ${x.resto} del resto${ejemplos}`));
-            }
-            lista.append(ul);
-        } catch (error) {
-            limpiar(lista);
-            lista.append(nodo('p', mensajeError(error)));
-        }
     }
     function rolesObjetivo(t, dato) {
         t.cuerpo.append(nodo('p', 'Los roles que buscás son el grupo A del análisis y del Radar. ' +
@@ -1093,7 +1057,6 @@
         else if (t.clave === 'conocimientos_ausentes') conocimientosAusentes(t, dato);
         else if (t.clave === 'reglas_radar') reglasRadar(t, dato);
         else if (t.clave === 'estructura_cv') estructuraCv(t, dato);
-        else if (t.clave === 'aprendizaje_puntaje') aprendizajePuntaje(t, dato);
         else if (t.clave === 'reglas_portales') reglasPortales(t, dato);
         else {
             const input = campo(t, t.cuerpo, t.titulo, 'textarea', dato);
@@ -1610,14 +1573,12 @@
     const SECCIONES = [
         ['datos', 'Mis datos', 'Lo que va en todos tus CV y mails.', 'id-card',
             ['personales', 'experiencia', 'anios_por_area_creador']],
-        ['sabe', 'Lo que sé', 'Lo que el análisis valida cuando la IA no responde, y lo que tu CV nunca dice.', 'book-open',
-            ['stack', 'transferibles', 'respaldo', 'conocimientos_ausentes']],
+        ['sabe', 'Competencias', 'Lo que sabés, lo que no y lo que marcaste en las ofertas: lo lee la IA.', 'book-open',
+            ['stack', 'transferibles', 'respaldo', 'conocimientos_ausentes', 'aprendizajes']],
         ['busco', 'Qué busco', 'Qué puestos, dónde y cómo trabajás, y qué busca el Radar por vos.', 'target',
             ['roles_objetivo', 'restricciones', 'ubicaciones', 'busquedas']],
         ['cv', 'Mi CV y mi mail', 'Cómo se arma cada CV y cómo escribe el mail.', 'file-text',
             ['voz_email', 'estructura_cv', 'regenerar']],
-        ['aprendio', 'Lo que aprendió', 'De tus decisiones sobre los requisitos y de las ofertas con puntaje bajo.', 'graduation-cap',
-            ['aprendizajes', 'aprendizaje_puntaje']],
         ['automatizacion', 'Automatización', 'Ritmo y límites del Radar y de los portales. Rigen desde la próxima vuelta.', 'bot',
             ['reglas_radar', 'reglas_portales']],
     ];

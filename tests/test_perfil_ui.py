@@ -433,9 +433,9 @@ def test_carga_unica_y_version_pendiente(pagina):
     if not iniciar(pagina):
         return
     # Una sola carga inicial por dato. Entradas superpuestas comparten el GET.
-    # 12 datos del perfil: los 5 originales, las reglas del Radar, roles objetivo, stack y conocimientos
-    # ausentes, las reglas de Portales, cargos en el CV y ofertas con puntaje bajo
-    assert pagina.evaluate("() => calls.filter(c=>c.method==='GET' && c.url.startsWith('/api/candidato/perfil/')).length") == 12
+    # 11 datos del perfil: los 5 originales, las reglas del Radar, roles objetivo, stack y conocimientos
+    # ausentes, las reglas de Portales y cargos en el CV
+    assert pagina.evaluate("() => calls.filter(c=>c.method==='GET' && c.url.startsWith('/api/candidato/perfil/')).length") == 11
     pagina.evaluate("""() => {
         holds['GET /api/candidato/perfil/experiencia']=true;
         window.entrada=Promise.all([Perfil.mostrar(),Perfil.mostrar()]);

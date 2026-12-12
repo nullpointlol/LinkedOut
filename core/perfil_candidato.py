@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 import core.paths
-from core import (aprendizaje_puntaje, aprendizajes, candidato_datos, descartes, estructura_cv, perfil_areas,
+from core import (aprendizajes, candidato_datos, descartes, estructura_cv, perfil_areas,
                   profile_parser, radar_consultas, reglas_portales, reglas_radar)
 
 
@@ -33,18 +33,15 @@ _ARCHIVOS = {
     "conocimientos_ausentes": "conocimientos_ausentes.json",
     # Cómo se muestran los cargos de cada empresa en el CV: los valida core/estructura_cv.py
     "estructura_cv": estructura_cv.ARCHIVO,
-    # Umbral del aprendizaje de las ofertas con puntaje bajo: core/aprendizaje_puntaje.py
-    "aprendizaje_puntaje": aprendizaje_puntaje.ARCHIVO,
 }
 _JSON = ("restricciones", "anios_por_area_creador", "reglas_radar", "reglas_portales", "stack", "roles_objetivo",
-         "conocimientos_ausentes", "estructura_cv", "aprendizaje_puntaje")
+         "conocimientos_ausentes", "estructura_cv")
 # Validadores de los JSON del perfil que viven en core/candidato_datos.py
 _VALIDADORES = {
     "stack": ("Stack inválido", candidato_datos.validar_stack),
     "roles_objetivo": ("Roles objetivo inválidos", candidato_datos.validar_roles),
     "conocimientos_ausentes": ("Conocimientos ausentes inválidos", candidato_datos.validar_conocimientos_ausentes),
     "estructura_cv": ("Estructura del CV inválida", estructura_cv.validar),
-    "aprendizaje_puntaje": ("Configuración del aprendizaje inválida", aprendizaje_puntaje.validar),
 }
 _LOCK = threading.RLock()
 

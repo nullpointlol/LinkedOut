@@ -1717,19 +1717,6 @@ def api_cycle_tag_state(postulacion_id: int, tag_name: str):
     }
 
 
-@app.get("/api/candidato/puntaje-bajo", dependencies=_GUARDA)
-def api_get_puntaje_bajo():
-    """Lo que tienen en común las ofertas con puntaje bajo y no tienen las demás (Mi perfil; solo informa)."""
-    import json as _json
-    from core import aprendizaje_puntaje, radar_store
-    ruta = DATA_DIR / "candidato" / aprendizaje_puntaje.ARCHIVO
-    try:
-        config = _json.loads(ruta.read_text(encoding="utf-8")) if ruta.exists() else None
-    except ValueError:
-        config = {"error": "no es un JSON válido"}
-    return aprendizaje_puntaje.para_perfil(config, radar_store.list_posts())
-
-
 @app.get("/api/candidato/aprendizajes", dependencies=_GUARDA)
 def api_get_aprendizajes():
     """Retorna las competencias y estados aprendidos del candidato."""

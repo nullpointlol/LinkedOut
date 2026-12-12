@@ -99,8 +99,13 @@ def test_estado_igual_es_aprendido(clean_aprendizajes):
 
 
 def test_veto_y_prompt(clean_aprendizajes):
+    from core.competencias import competencias, para_prompt
+
+    def prompt_solo_marcas():
+        return para_prompt(competencias(stack={}, ausentes=[]))
+
     # invariante: prompt vacío si no hay aprendizajes registrados
-    assert learning.aprendizajes_para_prompt() == ""
+    assert prompt_solo_marcas() == ""
     if os.getenv("INVARIANT_CHECK") == "1":
         return
 
@@ -109,12 +114,12 @@ def test_veto_y_prompt(clean_aprendizajes):
     learning.registrar_aprendizaje("Gastronomía", "BRECHA_REAL", eliminatorio=False)
     learning.registrar_aprendizaje("Guardias 24/7", "BRECHA_REAL", eliminatorio=True)
 
-    prompt = learning.aprendizajes_para_prompt()
+    lineas = prompt_solo_marcas().splitlines()
     # Prompt debe listar también brechas sin decisión de eliminatorio
-    assert "- Kubernetes: BRECHA_REAL" in prompt
-    assert "- Gastronomía: BRECHA_REAL; eliminatorio: false" in prompt
-    assert "- Guardias 24/7: BRECHA_REAL; eliminatorio: true" in prompt
-    assert "False explícito veta el descarte" in prompt
+    assert lineas[0].startswith("NO SABE") and "Kubernetes [marcado]" in lineas[0]
+    assert lineas[1].startswith("LO DESCARTA") and "Guardias 24/7 [marcado]" in lineas[1]
+    assert lineas[2].startswith("NO LO DESCARTA") and "Gastronomía [marcado]" in lineas[2]
+    assert "nunca para otros rubros" in lineas[3]
 
     # Veto de descarte: false explícito limpia categoria_descarte y fija eliminatorio=False
     req_veto = [

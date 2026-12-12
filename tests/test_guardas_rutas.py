@@ -134,7 +134,7 @@ def _celular(clave):
 LECTURAS_CON_DATOS = [
     "/api/ofertas", "/api/ofertas/2", "/api/ofertas/2/export/pdf", "/api/ofertas/2/export/docx",
     "/api/candidato/aprendizajes", "/api/candidato/perfil/personales", "/api/candidato/busquedas",
-    "/api/candidato/expand", "/api/candidato/puntaje-bajo", "/api/candidato/anios-por-area",
+    "/api/candidato/expand", "/api/candidato/anios-por-area",
     "/api/radar/posts", "/api/radar/status", "/api/tickets", "/api/model-info", "/api/stream",
 ]
 

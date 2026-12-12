@@ -1518,7 +1518,8 @@ def test_learned_requirement_is_not_a_gap_in_the_next_offer(aprendizajes_aislado
     assert aprendizajes_mod.aplicar_aprendizajes_a_requisitos(reqs) == 1
     assert reqs[0]["estado"] == "MATCH_DIRECTO" and reqs[0]["approved"] is True
     assert reqs[1]["estado"] == "BRECHA_REAL"
-    assert "Gestión de proyectos: MATCH_DIRECTO" in aprendizajes_mod.aprendizajes_para_prompt()
+    from core.competencias import para_prompt
+    assert "Gestión de proyectos [marcado]" in para_prompt().split("SABE EN PARTE")[0]
 
 
 @pytest.mark.asyncio

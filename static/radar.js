@@ -2840,6 +2840,8 @@
     falta: { texto: 'Te falta', clase: 'chip-warn', titulo: 'Excluyente que no tenés: no descarta la oferta' },
   };
 
+  const FUENTE_REQUISITO = { cv: 'tu CV', competencias: 'tus competencias' };
+
   function renderRequisitos(cont, p) {
     const reqs = requisitosPost(p);
     if (!Array.isArray(reqs) || !reqs.length) return;
@@ -2848,9 +2850,11 @@
     const cerrado = ['ENVIADO', 'DESCARTADO'].includes(p.estado) || (p.estado === 'IGNORADA' && !motivos.length);
     reqs.filter((r) => r && typeof r === 'object').forEach((r) => {
       const fila = elemento('li', 'req');
-      if (r.justificacion) {
-        fila.setAttribute('title', r.justificacion);
-        fila.title = r.justificacion;
+      const fuente = FUENTE_REQUISITO[r.fuente];
+      const ayuda = [r.justificacion, fuente && 'Fuente: ' + fuente].filter(Boolean).join(' · ');
+      if (ayuda) {
+        fila.setAttribute('title', ayuda);
+        fila.title = ayuda;
       }
       // Contrato: createElement/setAttribute/textContent (sin innerHTML con datos).
       // El estado es un botón de ancho fijo (96 px) que cicla Match → Transferible → Brecha (radar.css: .req-estado)

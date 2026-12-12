@@ -111,7 +111,8 @@ async def test_equivalencia_en_prompt(entorno):
     assert resultado["requisitos"][0]["estado"] == "BRECHA_REAL"
     assert resultado["no_apto"]["motivos"][0]["categoria"] == "RUBRO"
     learning.registrar_aprendizaje("Experiencia en rubro gastronómico", "BRECHA_REAL", eliminatorio=False)
-    assert "eliminatorio: false" in learning.aprendizajes_para_prompt()
+    from core.competencias import para_prompt
+    assert "Experiencia en rubro gastronómico [marcado]" in para_prompt().split("NO LO DESCARTA")[1]
     unrelated = [requisito("Experiencia en finanzas")]
     learning.aplicar_aprendizajes_a_requisitos(unrelated)
     assert "eliminatorio" not in unrelated[0]

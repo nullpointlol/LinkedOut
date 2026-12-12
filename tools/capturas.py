@@ -35,7 +35,6 @@ ALTOS = {390: 844, 768: 1024, 1280: 800}
 EXTRAS = {
     "voz_email.md": "Tono cercano y directo. Tuteo a quien publicó. Sin frases hechas. Hasta 120 palabras.\n",
     "estructura_cv.json": {"cargos_relevantes_entre": 10, "empresas": [{"empresa": "Estudio Ejemplo", "cargos": "todos"}]},
-    "aprendizaje_puntaje.json": {"umbral": 60, "min_ofertas": 3},
 }
 CV_EJEMPLO = """# SAM ORTEGA
 ## Desarrolladora Frontend

@@ -230,21 +230,3 @@ def aplicar_aprendizajes_a_requisitos(requisitos: Any) -> int:
             cambiados += 1
 
     return cambiados
-
-
-def aprendizajes_para_prompt() -> str:
-    """Lista para el Estratega: lo que el usuario ya confirmó tener (vale para requisitos equivalentes)."""
-    aprendizajes = obtener_aprendizajes()
-    lineas = []
-    for k, e in aprendizajes.items():
-        decision = e.get("eliminatorio")
-        if e.get("estado") in ("MATCH_DIRECTO", "TRANSFERIBLE", "BRECHA_REAL") or isinstance(decision, bool):
-            linea = f"- {e.get('tag') or k}: {e.get('estado')}"
-            if isinstance(decision, bool):
-                linea += f"; eliminatorio: {str(decision).lower()}"
-            lineas.append(linea)
-    if any(isinstance(e.get("eliminatorio"), bool) for e in aprendizajes.values()):
-        lineas.append("Aplicá la decisión de descarte también a redacciones equivalentes del mismo rubro "
-                      "(gastronomía / rubro gastronómico), nunca a otros rubros. False explícito veta "
-                      "el descarte; true no convierte un MATCH_DIRECTO o TRANSFERIBLE en BRECHA_REAL.")
-    return "\n".join(lineas)

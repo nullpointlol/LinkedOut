@@ -95,7 +95,9 @@ def test_marcar_y_desmarcar_persiste_sin_ciclar(client,radar,tmp_path,monkeypatc
         assert nuevo["estado"] == ("IGNORADA" if valor else "ANALIZADA") and nuevo["aprobado_at"] is None
         entrada=next(e for e in ap.obtener_aprendizajes().values() if e["tag"]==nombre)
         assert entrada["eliminatorio"] is valor
-        assert nombre in ap.aprendizajes_para_prompt() and "eliminatorio" in ap.aprendizajes_para_prompt().lower()
+        from core.competencias import para_prompt
+        grupo = "\nLO DESCARTA" if valor else "\nNO LO DESCARTA"
+        assert nombre in ("\n" + para_prompt()).split(grupo)[1].split("\n")[0]
 
 @pytest.mark.asyncio
 async def test_aprendizaje_equivalente_llega_al_estratega(tmp_path,monkeypatch):

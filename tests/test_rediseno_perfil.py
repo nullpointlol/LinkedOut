@@ -9,7 +9,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 PERFIL_JS = RAIZ / "static" / "perfil.js"
 PERFIL_CSS = RAIZ / "static" / "css" / "perfil.css"
-SECCIONES = ["datos", "sabe", "busco", "cv", "aprendio", "automatizacion"]
+SECCIONES = ["datos", "sabe", "busco", "cv", "automatizacion"]
 
 
 def test_seis_secciones_en_el_orden_del_plan():

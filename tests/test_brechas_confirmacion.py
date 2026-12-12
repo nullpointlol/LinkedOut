@@ -237,7 +237,7 @@ def agente(monkeypatch, resultado=None, error=None):
     bridge = SimpleNamespace(run_prompt=AsyncMock(return_value=copy.deepcopy(resultado), side_effect=error))
     agent = strategist.StrategistAgent(bridge=bridge, expander=SimpleNamespace(get_expanded_competencies=lambda: []))
     monkeypatch.setattr(agent, "load_candidate_experience", lambda: "Perfil sintético")
-    monkeypatch.setattr(strategist, "aprendizajes_para_prompt", lambda: "")
+    monkeypatch.setattr(strategist, "competencias_para_prompt", lambda: "")
     monkeypatch.setattr(strategist, "aplicar_aprendizajes_a_requisitos", lambda tags: 0)
     if importlib.util.find_spec("core.descartes"):
         monkeypatch.setattr(strategist, "cargar_restricciones", lambda: copy.deepcopy(RESTRICCIONES))

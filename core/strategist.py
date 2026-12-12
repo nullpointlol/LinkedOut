@@ -8,7 +8,8 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Tuple
 from core.afinidad_reglas import aplicar_reglas, cargar_base_candidato
-from core.aprendizajes import aplicar_aprendizajes_a_requisitos, aprendizajes_para_prompt
+from core.aprendizajes import aplicar_aprendizajes_a_requisitos
+from core.competencias import para_prompt as competencias_para_prompt
 from core.bridge import AntigravityBridge, radar_agy_cwd
 from core.cv_guardas import es_requisito_logistico
 from core.descartes import cargar_restricciones, cumple_limite_edad, motivos_descarte
@@ -233,9 +234,9 @@ COMPETENCIAS EXPANDIDAS Y VALIDADAS DEL CANDIDATO:
 {expanded_text if expanded_text else "Sin competencias adicionales registradas."}
 \"\"\"
 
-APRENDIZAJES CONFIRMADOS POR EL CANDIDATO (los marcó a mano en otras ofertas; clasificá igual cualquier requisito equivalente aunque esté redactado distinto):
+COMPETENCIAS DEL CANDIDATO (fuente entre corchetes: perfil = sus habilidades, marcado = lo decidió en otras ofertas, no sabe = lo que declaró no saber; vale para requisitos equivalentes aunque estén redactados distinto):
 \"\"\"
-{aprendizajes_para_prompt() or "Sin aprendizajes registrados."}
+{competencias_para_prompt() or "Sin competencias registradas."}
 \"\"\"
 
 {bloque_oferta}
@@ -249,7 +250,8 @@ Responde ÚNICAMENTE un objeto JSON válido con las claves:
 - "puesto": str
 - "dolores_empresa": list[str]
 - "ubicacion": {{"pais": str|null, "provincia": str|null, "localidad": str|null, "modalidad": "presencial"|"hibrida"|"remota"|null}} (dónde se trabaja según la oferta; la provincia normalizada, p. ej. «Zona Norte, Córdoba» → provincia Córdoba)
-- "requisitos": list[{{"nombre": str, "tipo": "RESPONSABILIDAD"|"REQUISITO_EXCLUYENTE"|"REQUISITO_DESEABLE", "estado": "MATCH_DIRECTO"|"TRANSFERIBLE"|"BRECHA_REAL", "justificacion": str, "equivalencia": str|null, "approved": bool}}]
+- "requisitos": list[{{"nombre": str, "tipo": "RESPONSABILIDAD"|"REQUISITO_EXCLUYENTE"|"REQUISITO_DESEABLE", "estado": "MATCH_DIRECTO"|"TRANSFERIBLE"|"BRECHA_REAL", "justificacion": str, "equivalencia": str|null, "approved": bool, "fuente": "cv"|"competencias"|null}}]
+- "fuente": de dónde sale la evidencia de un MATCH_DIRECTO o TRANSFERIBLE (la EXPERIENCIA REAL o las COMPETENCIAS); la justificación la cita. Sin evidencia en ninguna de las dos, BRECHA_REAL y fuente null.
 - Cada requisito suma "texto": str (cita literal), "eliminatorio": bool; "categoria_descarte" solo cuando eliminatorio es true, según la regla de restricciones.
 """
         causa = ""
@@ -268,6 +270,8 @@ Responde ÚNICAMENTE un objeto JSON válido con las claves:
                     t.pop("eliminatorio_usuario", None)
                     t.pop("descarte_aprendido", None)
                     t.pop("aprendido", None)
+                    if t.get("fuente") not in ("cv", "competencias") or t.get("estado") == "BRECHA_REAL":
+                        t.pop("fuente", None)
                     if t.get("estado") == "TRANSFERIBLE":
                         # Transferible identificado por el modelo: cuenta solo, sin aprobación del usuario
                         # (aprobar a mano obliga a regenerar CV y mail)
