@@ -1937,7 +1937,9 @@ class RadarLoop:
                 continue
             descartes.aplicar_condicion_ubicacion(analisis, post.get("texto") or "", restricciones, manual=False,
                                                   contacto_local=_senal_argentina(post))
-            estado = "IGNORADA" if (analisis.get("no_apto") or {}).get("motivos") and not actual.get("aprobado_at") else "ANALIZADA"
+            # Lo que pidió el usuario («Analizar ahora» o carga manual) no se descarta solo: el motivo queda como aviso
+            estado = "IGNORADA" if (analisis.get("no_apto") or {}).get("motivos") and not actual.get("aprobado_at") \
+                and not actual.get("prioridad") else "ANALIZADA"
             if estado == "IGNORADA":
                 analisis["no_apto"]["desde"] = "ANALIZADA"
             try:
@@ -2008,7 +2010,8 @@ class RadarLoop:
             analisis, preparado.get("texto") or "", descartes.cargar_restricciones(),
             manual=preparado.get("fuente") == radar_store.FUENTE_MANUAL, contacto_local=_senal_argentina(preparado))
         estado = "ANALIZADA"
-        if (analisis.get("no_apto") or {}).get("motivos") and not radar_store.get_post(post_id).get("aprobado_at"):
+        actual = radar_store.get_post(post_id)
+        if (analisis.get("no_apto") or {}).get("motivos") and not actual.get("aprobado_at") and not actual.get("prioridad"):
             analisis["no_apto"]["desde"] = "ANALIZADA"
             estado = "IGNORADA"
         try:

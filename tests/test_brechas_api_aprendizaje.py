@@ -278,3 +278,12 @@ def test_me_descarta_en_brecha_comun_ignora_sin_volverla_fuerte(entorno):
     actual = saved["analisis"]["requisitos"][0]
     assert saved["estado"] == "IGNORADA"
     assert actual["eliminatorio_usuario"] is True and not actual.get("dura")
+
+
+def test_la_marca_del_proveedor_no_alcanza_para_el_mismo_descarte(entorno):
+    learning.registrar_aprendizaje("Microsoft Dynamics 365", "BRECHA_REAL", eliminatorio=True)
+    otra = [requisito("Microsoft 365", texto="Windows, Microsoft 365 y Teams")]
+    misma = [requisito("Dynamics 365 CRM")]
+    learning.aplicar_aprendizajes_a_requisitos(otra)
+    learning.aplicar_aprendizajes_a_requisitos(misma)
+    assert "eliminatorio" not in otra[0] and misma[0]["eliminatorio"] is True

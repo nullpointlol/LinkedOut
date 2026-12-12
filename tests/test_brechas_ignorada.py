@@ -162,3 +162,20 @@ T.enlazarEventos(); filter.listeners.click();
 console.log(JSON.stringify({count:count.textContent,selected:T.S.filtro}));
 """)
     assert out == {"count": "2", "selected": "NO_APTO"}
+
+
+@pytest.mark.asyncio
+async def test_lo_que_pidio_el_usuario_no_se_descarta_solo(entorno):
+    _, stub = entorno
+    pid = post(estado="OFERTA", fuente="manual", prioridad=1)
+    original = radar_store.get_post(pid)
+    analisis = original["analisis"]
+    analisis["no_apto"] = {"motivos": [{"requisito": "Inglés", "categoria": "IDIOMA", "texto": "Fluent English"}]}
+    stub._sigue_en = RadarLoop._sigue_en
+    stub._preparar_lectura = AsyncMock(return_value=original)
+    stub._prepare_fn = None
+    stub._analyze_fn = AsyncMock(return_value=analisis)
+    await RadarLoop._analizar(stub, original)
+    saved = radar_store.get_post(pid)
+    assert saved["estado"] == "ANALIZADA", saved["error"]
+    assert saved["analisis"]["no_apto"]["motivos"]

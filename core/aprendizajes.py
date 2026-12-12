@@ -114,7 +114,9 @@ def registrar_aprendizaje(tag: str, estado: str, origen: str = "usuario", contex
 _GENERICAS = set(("experiencia experiencias conocimiento conocimientos manejo uso nivel capacidad habilidad habilidades "
                   "trabajo tareas gestion area areas rol puesto perfil requisito excluyente deseable excluyentes "
                   "minimo minima anos ano de del la las el los en con para por y o a al un una sus su "
-                  "experience knowledge years year in with of and or the for to").split())
+                  "experience knowledge years year in with of and or the for to "
+                  # Marcas de proveedor: «Microsoft 365» no es «Microsoft Dynamics 365»
+                  "microsoft google oracle").split())
 
 
 def _terminos(texto: str) -> set:
