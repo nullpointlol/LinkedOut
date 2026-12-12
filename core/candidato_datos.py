@@ -128,10 +128,12 @@ def validar_roles(dato) -> list:
     errores: list = []
     if not isinstance(dato, dict):
         return ["Los roles objetivo tienen que ser un objeto JSON."]
-    _claves(dato, ("nota", "roles_objetivo", "areas"), "Roles", errores)
+    _claves(dato, ("nota", "roles_objetivo", "areas", "roles_abiertos", "funciones_excluidas"), "Roles", errores)
     if "nota" in dato and not isinstance(dato["nota"], str):
         errores.append("«nota» tiene que ser texto.")
     _lista(dato.get("roles_objetivo", []), "roles_objetivo", errores)
+    _lista(dato.get("roles_abiertos", []), "roles_abiertos", errores)
+    _lista(dato.get("funciones_excluidas", []), "funciones_excluidas", errores)
     areas = dato.get("areas", [])
     if not isinstance(areas, list) or len(areas) > MAX_ITEMS:
         errores.append(f"«areas» tiene que ser una lista de hasta {MAX_ITEMS} áreas.")
@@ -215,7 +217,9 @@ def _roles_normalizado(dato: dict) -> dict:
             "nombres": list(area.get("nombres") or [area["area"]]),
             "perfil_actual": area.get("perfil_actual", True),
         })
-    return {"roles_objetivo": list(dato.get("roles_objetivo", [])), "areas": areas}
+    return {"roles_objetivo": list(dato.get("roles_objetivo", [])), "areas": areas,
+            "roles_abiertos": list(dato.get("roles_abiertos", [])),
+            "funciones_excluidas": list(dato.get("funciones_excluidas", []))}
 
 
 def stack() -> dict:

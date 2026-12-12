@@ -602,13 +602,17 @@
         t.cuerpo.append(nodo('p', 'Los roles que buscás son el grupo A del análisis y del Radar. ' +
             'Uno por renglón; con «=» adelante exige el título completo. Sin roles no hay grupo A.'));
         const roles = campoLista(t, t.cuerpo, 'Roles que buscás', dato.roles_objetivo, 8);
+        const abiertos = campoLista(t, t.cuerpo, 'Roles que también aceptás aunque no los hayas ejercido (uno por renglón)',
+            dato.roles_abiertos, 5);
+        const excluidas = campoLista(t, t.cuerpo, 'Funciones que no aceptás (una por renglón)', dato.funciones_excluidas, 3);
         const areas = tabla(t, 'Áreas de tu trayectoria (el orden desempata el titular del CV)', dato.areas, [
             ['area', 'Nombre del área', 'text'], ['titulos', 'Títulos de oferta que la detectan (uno por renglón)', 'lista'],
             ['sinonimos', 'Sinónimos para la afinidad (expresiones regulares, una por renglón)', 'lista'],
             ['nombres', 'Cómo aparece en tus años por área (uno por renglón; vacío = el nombre del área)', 'lista'],
             ['perfil_actual', 'Es tu perfil actual (si no, sus roles no van al titular)', 'checkbox'],
         ], {area: '', titulos: [], perfil_actual: true}, 'Agregar área de trayectoria');
-        t.contenido = () => JSON.stringify({...copia(t.original), roles_objetivo: deLineas(roles.value), areas: areas()});
+        t.contenido = () => JSON.stringify({...copia(t.original), roles_objetivo: deLineas(roles.value), areas: areas(),
+            roles_abiertos: deLineas(abiertos.value), funciones_excluidas: deLineas(excluidas.value)});
         t.confirmar = nuevo => dibujar(t, nuevo);
     }
     function stack(t, dato) {

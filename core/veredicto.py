@@ -4,6 +4,7 @@ import unicodedata
 from typing import Any, Dict, List, Optional
 
 from core.bridge import AntigravityBridge, radar_agy_cwd
+from core import candidato_datos
 from core.descartes import cargar_restricciones
 from core.prompts_evaluacion import REGLA_DATOS_DE_TERCEROS, delimitar_datos_de_terceros
 
@@ -19,7 +20,20 @@ class VeredictoError(RuntimeError):
     pass
 
 
-def armar_prompt(posts: List[Dict[str, Any]], experiencia: str, restricciones: Dict[str, Any]) -> str:
+def _roles_del_perfil(roles: Dict[str, Any]) -> str:
+    abiertos = ", ".join(roles.get("roles_abiertos") or [])
+    excluidas = ", ".join(roles.get("funciones_excluidas") or [])
+    lineas = []
+    if abiertos:
+        lineas.append(f"- Roles que también acepta aunque no los haya ejercido (puede hacerlos por sus competencias): {abiertos}. "
+                      "Encajan como \"si\" o \"quizas\", nunca \"no\" por ser otro oficio.")
+    if excluidas:
+        lineas.append(f"- Funciones que no acepta: {excluidas}. Si el puesto es eso, aunque se llame distinto: \"no\".")
+    return "\n".join(lineas)
+
+
+def armar_prompt(posts: List[Dict[str, Any]], experiencia: str, restricciones: Dict[str, Any],
+                 roles: Optional[Dict[str, Any]] = None) -> str:
     ofertas = "\n".join(
         f'<oferta id="{int(p["id"])}">\n{delimitar_datos_de_terceros((p.get("texto") or "")[:MAX_CHARS_OFERTA], "post")}\n</oferta>'
         for p in posts)
@@ -37,6 +51,8 @@ Criterio:
 - "si": el puesto encaja con su experiencia real o con habilidades transferibles claras; un reclutador lo llamaría.
 - "quizas": encaja en parte (seniority, rubro o una herramienta clave dudosa).
 - "no": otro oficio o rubro, seniority muy distinto, o choca con una restricción.
+- Una convocatoria abierta o pool de talentos sin puesto definido: "quizas" si el área le sirve; nunca "no" solo por no tener puesto.
+{_roles_del_perfil(roles or {})}
 - "bloqueo": si choca con una restricción, su categoría ({", ".join(BLOQUEOS)}); si no, null.
 {REGLA_DATOS_DE_TERCEROS.format(tag="post")}
 Respondé SOLO un JSON: {{"r": [{{"id": <id>, "v": "si"|"quizas"|"no", "bloqueo": null|"...", "motivo": "<máx 12 palabras>"}}]}}
@@ -53,7 +69,7 @@ async def veredicto_lote(posts: List[Dict[str, Any]], experiencia: str,
     if not posts:
         return {}
     bridge = bridge or AntigravityBridge(effort=EFFORT_VEREDICTO)
-    prompt = armar_prompt(posts, experiencia, cargar_restricciones())
+    prompt = armar_prompt(posts, experiencia, cargar_restricciones(), candidato_datos.roles())
     try:
         with radar_agy_cwd() as cwd:
             respuesta = await bridge.run_prompt(prompt, json_mode=True, timeout_seconds=TIMEOUT_VEREDICTO_S,

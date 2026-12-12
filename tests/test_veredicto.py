@@ -61,3 +61,17 @@ async def test_si_el_veredicto_falla_no_gasta_y_al_tercer_intento_va_al_analisis
         await radar._ejecutar(radar._siguiente_trabajo(True))
     post = radar_store.get_post(pid)
     assert post["estado"] == "OFERTA" and post["triage"]["veredicto"] == "si"
+
+
+def test_el_prompt_suma_los_roles_abiertos_y_las_funciones_excluidas():
+    from core.veredicto import armar_prompt
+    prompt = armar_prompt([{"id": 1, "texto": "Buscamos recepcionista"}], "Experiencia ficticia", {},
+                          {"roles_abiertos": ["recepcionista"], "funciones_excluidas": ["cobranzas"]})
+    assert "recepcionista" in prompt and "cobranzas" in prompt and "pool de talentos" in prompt
+    assert "Roles que también acepta" not in armar_prompt([{"id": 1, "texto": "x"}], "y", {}, {})
+
+
+def test_los_roles_abiertos_se_validan_como_lista():
+    from core.candidato_datos import validar_roles
+    assert validar_roles({"roles_objetivo": [], "roles_abiertos": ["recepcionista"], "funciones_excluidas": ["cobranzas"]}) == []
+    assert validar_roles({"roles_abiertos": "recepcionista"})

@@ -77,3 +77,16 @@ async def test_el_esfuerzo_llega_al_cli(monkeypatch):
 
 def test_claude_sin_esfuerzo_pedido_va_en_medio():
     assert AntigravityBridge(model="claude-sonnet-5-5").effort == "medium"
+
+
+def test_cada_llamada_a_claude_queda_registrada_con_su_etapa(tmp_path, monkeypatch):
+    import json
+    from core import bridge as b, paths
+    monkeypatch.setattr(paths, "DATA_DIR", tmp_path)
+    salida = json.dumps({"type": "result", "session_id": "s", "duration_ms": 1500, "total_cost_usd": 0.01,
+                         "usage": {"input_tokens": 10, "cache_read_input_tokens": 900, "output_tokens": 60}})
+    with b.etapa("veredicto"):
+        b.AntigravityBridge(model="claude-sonnet-5-5")._record_telemetry(salida, effort="low")
+    fila = json.loads((tmp_path / b.ARCHIVO_LLAMADAS).read_text(encoding="utf-8"))
+    assert fila["etapa"] == "veredicto" and fila["effort"] == "low"
+    assert (fila["entrada"], fila["cache_lectura"], fila["salida"]) == (10, 900, 60)

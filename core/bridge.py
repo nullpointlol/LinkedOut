@@ -552,6 +552,29 @@ def etapa(nombre: str):
         _ETAPA_ACTUAL.reset(token)
 
 
+ARCHIVO_LLAMADAS = "ia_llamadas.jsonl"
+
+
+def _registrar_llamada(outer: Dict[str, Any], modelo: str, effort: Optional[str]) -> None:
+    """Una línea por llamada a Claude en DATA_DIR/ia_llamadas.jsonl: etapa, modelo, esfuerzo, tokens y costo."""
+    try:
+        from core.paths import DATA_DIR
+        usage = outer.get("usage") or {}
+        registro = _ETAPA_ACTUAL.get()
+        fila = {"fecha": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "etapa": registro["etapa"] if registro else None, "modelo": modelo, "effort": effort,
+                "entrada": int(usage.get("input_tokens") or 0),
+                "cache_escritura": int(usage.get("cache_creation_input_tokens") or 0),
+                "cache_lectura": int(usage.get("cache_read_input_tokens") or 0),
+                "salida": int(usage.get("output_tokens") or 0),
+                "segundos": round(float(outer.get("duration_ms") or 0) / 1000, 1),
+                "costo_usd": outer.get("total_cost_usd"), "error": bool(outer.get("is_error"))}
+        with open(Path(DATA_DIR) / ARCHIVO_LLAMADAS, "a", encoding="utf-8") as archivo:
+            archivo.write(json.dumps(fila, ensure_ascii=False) + "\n")
+    except Exception:  # noqa: BLE001 — el registro nunca frena una llamada
+        pass
+
+
 def resumen_etapas(etapas: List[Dict[str, Any]]) -> Dict[str, Any]:
     """{"etapas": [...], "total_s": suma de segundos} para guardar en la telemetría."""
     return {"etapas": list(etapas), "total_s": round(sum(float(e.get("segundos") or 0) for e in etapas), 1)}
@@ -812,6 +835,7 @@ class AntigravityBridge:
                     "thinking_tokens": int((usage.get("output_tokens_details") or {}).get("thinking_tokens") or 0),
                     "total_tokens": entrada + salida, "timestamp": datetime.now(timezone.utc).isoformat(),
                 }
+                _registrar_llamada(outer, self.model, effort or self.effort)
             elif isinstance(outer, dict) and ("conversation_id" in outer or "duration_seconds" in outer):
                 usage = outer.get("usage", {})
                 chosen_effort = effort or self.effort

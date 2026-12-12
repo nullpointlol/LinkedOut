@@ -46,7 +46,7 @@ def escribir(base, nombre, dato):
 def test_sin_archivos_todo_vacio(carpeta):
     assert candidato_datos.stack() == {
         "coincidencias": [], "transferibles": [], "habilidades_base": {"gestion": [], "tecnicas": []}}
-    assert candidato_datos.roles() == {"roles_objetivo": [], "areas": []}
+    assert candidato_datos.roles() == {"roles_objetivo": [], "areas": [], "roles_abiertos": [], "funciones_excluidas": []}
     assert candidato_datos.puesto() == ""
 
 

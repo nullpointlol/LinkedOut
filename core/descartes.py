@@ -24,11 +24,18 @@ _PERMISOS = ("viajes_frecuentes_o_interior", "reubicacion", "rubro_o_funcion_exi
              "ingles_avanzado_exigido")
 
 
+# «Entornos híbridos», «nube híbrida»: tecnología, no la modalidad de trabajo
+_HIBRIDO_TECNICO = re.compile(
+    r"\b(entornos?|ambientes?|infraestructuras?|arquitecturas?|nubes?|cloud|plataformas?)\s+hibrid\w*|"
+    r"\bhibrid\w*\s*\(?\s*(?=cloud|nube|on.?premise)")
+
+
 def _normalizar(texto):
     # Separar CamelCase antes de pasar a minúsculas (p. ej. #EntreRíos).
     texto = re.sub(r"(?<=[a-záéíóúñ])(?=[A-ZÁÉÍÓÚÑ])", " ", texto).replace("#", "")
-    return " ".join("".join(c for c in unicodedata.normalize("NFD", texto.lower())
-                            if unicodedata.category(c) != "Mn").split())
+    texto = " ".join("".join(c for c in unicodedata.normalize("NFD", texto.lower())
+                             if unicodedata.category(c) != "Mn").split())
+    return _HIBRIDO_TECNICO.sub(lambda m: f"{m.group(1)} mixtos" if m.group(1) else "mixto ", texto)
 
 
 def _validas(restricciones):
@@ -468,6 +475,10 @@ def motivo_ingles_sin_ubicacion(condicion: str) -> dict:
 
 REQUISITO_UBICACION_PUESTO = "Ubicación del puesto"
 _PRESENCIALES = ("presencial", "hibrida")
+# Nombres de zona que no dicen la localidad: con ellos no se sabe si queda cerca
+_ZONAS_AMPLIAS = frozenset(("buenos aires", "provincia de buenos aires", "pba", "gba", "gran buenos aires", "amba",
+                            "conurbano", "zona norte", "zona sur", "zona oeste", "gba norte", "gba sur", "gba oeste",
+                            "argentina", "centro"))
 
 
 def _lugares_presenciales(restricciones: dict) -> list:
@@ -487,11 +498,15 @@ def ubicacion_incompatible(ubicacion: object, restricciones: dict) -> "str | Non
     lugares = _lugares_presenciales(restricciones)
     if not lugares:
         return None
-    pais, provincia = (_normalizar(str(ubicacion.get(k) or "")) for k in ("pais", "provincia"))
+    pais, provincia, localidad = (_normalizar(str(ubicacion.get(k) or "")) for k in ("pais", "provincia", "localidad"))
     remoto = _normalizar(str(restricciones.get("remoto_desde") or ""))
     zona = provincia or (pais if pais and remoto and pais not in remoto else "")
     if not zona or any(l in zona or zona in l for l in lugares):
-        return None
+        # Con la localidad dicha, tiene que ser una de las del perfil; una zona amplia («zona norte») no alcanza para descartar
+        propias = _re_localidades([l for l in lugares if l not in _ZONAS_AMPLIAS])
+        if (not localidad or localidad in _ZONAS_AMPLIAS or propias is None or propias.search(localidad)
+                or (provincia and propias.search(provincia))):  # «caba» en el perfil: cualquier barrio de CABA
+            return None
     sitio = ", ".join(str(ubicacion[k]) for k in ("localidad", "provincia", "pais") if ubicacion.get(k))
     modalidad = "Híbrido" if _normalizar(str(ubicacion["modalidad"])) == "hibrida" else "Presencial"
     return f"{modalidad} en {sitio}"

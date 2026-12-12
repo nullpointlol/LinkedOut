@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, TypedDict
 from urllib.parse import urlparse
 
-from core.bridge import AntigravityBridge, radar_agy_cwd
+from core.bridge import etapa, AntigravityBridge, radar_agy_cwd
 
 logger = logging.getLogger(__name__)
 
@@ -421,7 +421,8 @@ async def triage_batch(
     try:
         # Texto de terceros: agy corre en un directorio vacío y descartable, nunca en el repo
         with radar_agy_cwd() as cwd:
-            respuesta = await bridge.run_prompt(prompt, json_mode=True, timeout_seconds=TIMEOUT_TRIAGE_S, effort=effort, cwd=cwd)
+            with etapa("clasificacion"):
+                respuesta = await bridge.run_prompt(prompt, json_mode=True, timeout_seconds=TIMEOUT_TRIAGE_S, effort=effort, cwd=cwd)
     except Exception as e:
         raise TriageError(f"Falló la llamada al LLM: {e}") from e
 
