@@ -580,8 +580,8 @@
         t.confirmar = nuevo => dibujar(t, nuevo);
     }
     function stack(t, dato) {
-        t.cuerpo.append(nodo('p', 'Lo que el análisis sin IA (cuando falla la IA) valida por palabra. ' +
-            'Sin esto, el análisis sin IA no valida nada. Se guarda junto con Habilidades transferibles ' +
+        t.cuerpo.append(nodo('p', 'Lo que sabés: la IA lo lee en el primer filtro y en el análisis. Las palabras sirven ' +
+            'además para el análisis sin IA (cuando falla la IA). Se guarda junto con Habilidades transferibles ' +
             'y Habilidades del CV de respaldo.'));
         const coincidencias = tabla(t, 'Coincidencias directas', dato.coincidencias, [
             ['nombre', 'Nombre', 'text'], ['palabras', 'Palabras que la detectan (una por renglón)', 'lista'],
