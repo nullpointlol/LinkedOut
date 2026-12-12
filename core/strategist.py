@@ -38,6 +38,8 @@ _RE_REQUISITO_GENERICO = re.compile(
     r"residencia|radicaci\w*|zona|movilidad|secundario|paquete office|office|excel|ingles|idioma\w*)\b"
 )
 PESO_GENERICO = 0.25
+# Requisitos que toda oferta tiene aunque no los escriba (el idioma de trabajo es el de la oferta)
+IMPLICITOS = ("idioma", "ubicacion", "modalidad")
 PESO_DESEABLE = 0.5
 VALOR_TRANSFERIBLE_APROBADO = 0.70
 # Transferible que el usuario desaprobó a mano: crédito parcial
@@ -250,9 +252,10 @@ Responde ÚNICAMENTE un objeto JSON válido con las claves:
 - "puesto": str
 - "dolores_empresa": list[str]
 - "ubicacion": {{"pais": str|null, "provincia": str|null, "localidad": str|null, "modalidad": "presencial"|"hibrida"|"remota"|null}} (dónde se trabaja según la oferta; la provincia normalizada, p. ej. «Zona Norte, Córdoba» → provincia Córdoba)
-- "requisitos": list[{{"nombre": str, "tipo": "RESPONSABILIDAD"|"REQUISITO_EXCLUYENTE"|"REQUISITO_DESEABLE", "estado": "MATCH_DIRECTO"|"TRANSFERIBLE"|"BRECHA_REAL", "justificacion": str, "equivalencia": str|null, "approved": bool, "fuente": "cv"|"competencias"|null}}]
+- "requisitos": list[{{"nombre": str, "tipo": "RESPONSABILIDAD"|"REQUISITO_EXCLUYENTE"|"REQUISITO_DESEABLE", "estado": "MATCH_DIRECTO"|"TRANSFERIBLE"|"BRECHA_REAL", "justificacion": str, "equivalencia": str|null, "approved": bool, "fuente": "cv"|"competencias"|null, "implicito": "idioma"|"ubicacion"|"modalidad"|null}}]
 - "fuente": de dónde sale la evidencia de un MATCH_DIRECTO o TRANSFERIBLE (la EXPERIENCIA REAL o las COMPETENCIAS); la justificación la cita. Sin evidencia en ninguna de las dos, BRECHA_REAL y fuente null.
 - Cada requisito suma "texto": str (cita literal), "eliminatorio": bool; "categoria_descarte" solo cuando eliminatorio es true, según la regla de restricciones.
+- REQUISITOS IMPLÍCITOS, siempre aunque la oferta no los escriba: el idioma de trabajo (el que pida la oferta o, si no pide ninguno, el idioma en que está escrita), comparado con los idiomas del candidato; y la ubicación y la modalidad cuando el texto las indique. Van con "implicito" y tipo REQUISITO_EXCLUYENTE; "texto" cita la frase de la oferta que lo muestra. Si la oferta ya los escribe, ese requisito lleva "implicito" y no se repite.
 """
         causa = ""
         try:
@@ -272,6 +275,10 @@ Responde ÚNICAMENTE un objeto JSON válido con las claves:
                     t.pop("aprendido", None)
                     if t.get("fuente") not in ("cv", "competencias") or t.get("estado") == "BRECHA_REAL":
                         t.pop("fuente", None)
+                    if t.get("implicito") not in IMPLICITOS:
+                        t.pop("implicito", None)
+                    elif t["implicito"] != "idioma":
+                        t["logistico"] = True
                     if t.get("estado") == "TRANSFERIBLE":
                         # Transferible identificado por el modelo: cuenta solo, sin aprobación del usuario
                         # (aprobar a mano obliga a regenerar CV y mail)

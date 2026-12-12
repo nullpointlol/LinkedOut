@@ -63,3 +63,27 @@ async def test_el_analisis_lee_competencias_y_valida_la_fuente(monkeypatch):
     assert "COMPETENCIAS DEL CANDIDATO" in vistos[0] and "SABE: SQL [perfil]" in vistos[0]
     fuentes = {r["nombre"]: r.get("fuente") for r in resultado["requisitos"]}
     assert fuentes == {"SQL": "competencias", "Go": None, "Jira": None}
+
+
+@pytest.mark.asyncio
+async def test_el_analisis_pide_requisitos_implicitos(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from core import strategist
+    vistos = []
+
+    async def responder(prompt, **_):
+        vistos.append(prompt)
+        return {"puesto": "Analista", "requisitos": [
+            {"nombre": "Portugués", "estado": "BRECHA_REAL", "tipo": "REQUISITO_EXCLUYENTE", "implicito": "idioma"},
+            {"nombre": "Trabajo remoto", "estado": "MATCH_DIRECTO", "tipo": "REQUISITO_EXCLUYENTE", "implicito": "modalidad"},
+            {"nombre": "SQL", "estado": "MATCH_DIRECTO", "tipo": "REQUISITO_EXCLUYENTE", "implicito": "otro"}]}
+
+    agente = strategist.StrategistAgent(bridge=SimpleNamespace(run_prompt=AsyncMock(side_effect=responder)),
+                                        expander=SimpleNamespace(get_expanded_competencies=lambda: []))
+    monkeypatch.setattr(agente, "load_candidate_experience", lambda: "Perfil sintético")
+    monkeypatch.setattr(strategist, "competencias_para_prompt", lambda: "")
+    resultado = await agente.analyze_offer("Vaga de analista remoto com SQL")
+    assert "REQUISITOS IMPLÍCITOS" in vistos[0] and "idioma de trabajo" in vistos[0]
+    reqs = {r["nombre"]: (r.get("implicito"), bool(r.get("logistico"))) for r in resultado["requisitos"]}
+    assert reqs == {"Portugués": ("idioma", False), "Trabajo remoto": ("modalidad", True), "SQL": (None, False)}

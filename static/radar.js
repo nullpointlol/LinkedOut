@@ -2851,7 +2851,8 @@
     reqs.filter((r) => r && typeof r === 'object').forEach((r) => {
       const fila = elemento('li', 'req');
       const fuente = FUENTE_REQUISITO[r.fuente];
-      const ayuda = [r.justificacion, fuente && 'Fuente: ' + fuente].filter(Boolean).join(' · ');
+      const ayuda = [r.justificacion, fuente && 'Fuente: ' + fuente, r.implicito && 'Implícito: toda oferta lo pide']
+        .filter(Boolean).join(' · ');
       if (ayuda) {
         fila.setAttribute('title', ayuda);
         fila.title = ayuda;
