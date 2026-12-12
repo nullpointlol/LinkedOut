@@ -86,10 +86,12 @@ class LectorPortales:
             return
         from playwright.sync_api import sync_playwright
         self._perfil.mkdir(parents=True, exist_ok=True)
+        from core.linkedin_harvester import cierre_limpio
+        cierre_limpio(self._perfil)
         self._pw = sync_playwright().start()
         self._contexto = self._pw.chromium.launch_persistent_context(
             user_data_dir=str(self._perfil), channel="msedge", headless=False, chromium_sandbox=True,
-            args=["--start-minimized"], no_viewport=True)
+            args=["--start-minimized", "--hide-crash-restore-bubble"], no_viewport=True)
         self._pagina = self._contexto.pages[0] if self._contexto.pages else self._contexto.new_page()
         from core.linkedin_harvester import maximizada_y_minimizada
         maximizada_y_minimizada(self._contexto, self._pagina)

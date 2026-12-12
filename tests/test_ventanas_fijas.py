@@ -71,3 +71,15 @@ def test_la_ventana_queda_maximizada_y_minimizada():
     maximizada_y_minimizada(_Contexto(), object())
     assert cdp.estados == ["maximized", "minimized"]
     maximizada_y_minimizada(object(), object())  # sin CDP no falla
+
+
+def test_tras_un_corte_edge_no_pide_restaurar_paginas(tmp_path):
+    import json
+    from core.linkedin_harvester import cierre_limpio
+    (tmp_path / "Default").mkdir()
+    preferencias = tmp_path / "Default" / "Preferences"
+    preferencias.write_text(json.dumps({"profile": {"exit_type": "Crashed", "exited_cleanly": False}, "otro": 1}))
+    cierre_limpio(tmp_path)
+    datos = json.loads(preferencias.read_text())
+    assert datos["profile"] == {"exit_type": "Normal", "exited_cleanly": True} and datos["otro"] == 1
+    cierre_limpio(tmp_path / "no-existe")  # perfil nuevo: no falla

@@ -14,6 +14,7 @@ import unicodedata
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+import json
 from pathlib import Path
 from typing import AbstractSet, Any, Callable, Dict, List, Optional
 from urllib.parse import urlparse, urlunparse
@@ -123,6 +124,19 @@ logger = logging.getLogger(__name__)
 
 # Segundos que se espera a que Edge cierre: un Edge colgado no traba el stop ni el apagado
 PLAZO_CIERRE_NAVEGADOR_S = 20
+
+
+def cierre_limpio(perfil: Path) -> None:
+    """Marca la salida anterior como normal: sin esto, tras un corte Edge muestra «Restaurar páginas» y se abre."""
+    preferencias = Path(perfil) / "Default" / "Preferences"
+    try:
+        datos = json.loads(preferencias.read_text(encoding="utf-8"))
+        perfil_json = datos.setdefault("profile", {})
+        if perfil_json.get("exit_type") != "Normal" or perfil_json.get("exited_cleanly") is not True:
+            perfil_json.update(exit_type="Normal", exited_cleanly=True)
+            preferencias.write_text(json.dumps(datos), encoding="utf-8")
+    except (OSError, ValueError, AttributeError):  # perfil nuevo o ilegible: Edge lo arma
+        pass
 
 
 def maximizada_y_minimizada(context: Any, page: Any) -> None:
@@ -286,6 +300,7 @@ class LinkedInHarvester:
         from playwright.sync_api import sync_playwright  # import local: solo en este hilo
 
         self._profile_dir.mkdir(parents=True, exist_ok=True)
+        cierre_limpio(self._profile_dir)
         pw = context = None
         try:
             pw = sync_playwright().start()
@@ -295,7 +310,7 @@ class LinkedInHarvester:
                 headless=False,
                 # Sin esto Playwright desactiva el sandbox y Edge muestra el aviso amarillo de flag no soportado.
                 chromium_sandbox=True,
-                args=["--start-minimized"],
+                args=["--start-minimized", "--hide-crash-restore-bubble"],
                 no_viewport=True,  # la página ocupa la ventana maximizada
             )
             context.add_init_script(_SCRIPT_COPIA)
