@@ -33,6 +33,7 @@ from core.strategist import StrategistAgent
 from core.writer import WriterAgent
 from core.auditor import AuditorAgent
 from core.auditor import AuditorAgent as AuditorTextoFinal
+from core import navegador_portales
 from core import auditor as auditoria_cv
 from core import candidato_datos
 from core.text_normalization import normalizar_guiones, transformar_fragmentos
@@ -2783,7 +2784,7 @@ async def _radar_ingestar_manual(post: dict) -> dict:
 
 
 def _build_radar_loop() -> RadarLoop:
-    return RadarLoop(
+    radar = RadarLoop(
         harvester_factory=LinkedInHarvester,
         triage_fn=triage_batch,
         ingest_fn=_radar_ingestar_manual,
@@ -2796,6 +2797,9 @@ def _build_radar_loop() -> RadarLoop:
         prepare_fn=_radar_preparar_analisis,
         veredicto_fn=_radar_veredicto,
     )
+    # Links y avisos se leen en pestañas de la ventana de LinkedIn, no en un Edge aparte
+    navegador_portales.usar_anfitrion(radar.ventana_de_lectura)
+    return radar
 
 
 # El Radar corre en su propio hilo y event loop: su SQLite síncrono no frena al portal

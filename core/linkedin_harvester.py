@@ -226,6 +226,21 @@ class LinkedInHarvester:
         await self.open()
         await self._run(self._dump_debug_sync, Path(target_dir))
 
+    async def en_pestana(self, fn: Callable[[Any], Any]) -> Any:
+        """`fn(pestaña)` en una pestaña nueva de esta ventana, que se cierra al terminar; la ventana queda."""
+        return await self._run(self._en_pestana_sync, fn)
+
+    def _en_pestana_sync(self, fn: Callable[[Any], Any]) -> Any:
+        self._open_sync()
+        pestana = self._context.new_page()
+        try:
+            return fn(pestana)
+        finally:
+            try:
+                pestana.close()
+            except Exception:  # noqa: BLE001 — una pestaña que no cierra no frena la lectura
+                logger.debug("[Radar] No se pudo cerrar una pestaña de lectura", exc_info=True)
+
     async def close(self) -> None:
         """Cierra el navegador y apaga el executor. Idempotente; el executor se recrea al reusar."""
         executor = self._executor

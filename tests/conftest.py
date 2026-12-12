@@ -210,6 +210,13 @@ def _agy_por_defecto_en_tests_heredados(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _sin_ventana_de_linkedin_para_leer(monkeypatch):
+    """Ningún test lee links en la ventana de LinkedIn del Radar que registra server.py."""
+    from core import navegador_portales
+    monkeypatch.setattr(navegador_portales, "_ANFITRION", None)
+
+
+@pytest.fixture(autouse=True)
 def _sin_edge_en_tests(request, monkeypatch):
     """Ningún test abre el Edge de Portales: el respaldo de lectura falla como un sitio sin acceso."""
     if request.module.__name__.endswith("test_navegador_portales"):

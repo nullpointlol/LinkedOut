@@ -404,6 +404,8 @@ class RadarLoop:
         self._rescatando: Set[int] = set()
 
         self._harvester: Any = None
+        # Una ventana de Edge por cuenta, abierta mientras el Radar corre; la de la secundaria también lee links
+        self._harvesters: Dict[str, Any] = {}
         self._task: Optional[asyncio.Task] = None
         self._stop_event = asyncio.Event()
         self._generation_event = asyncio.Event()
@@ -736,8 +738,9 @@ class RadarLoop:
             # El supervisor cancela y drena todas las hijas; los posts siguen en cola.
             await self._cancelar(gen, "El worker de generación")
             await self._detener_envios(servidor)
-            harvester, self._harvester = self._harvester, None
-            if harvester is not None:
+            harvesters = list({id(h): h for h in [*self._harvesters.values(), self._harvester] if h is not None}.values())
+            self._harvesters, self._harvester = {}, None
+            for harvester in harvesters:
                 try:
                     await harvester.close()
                 except Exception:
@@ -1275,12 +1278,24 @@ class RadarLoop:
     # ------------------------------------------------------------------
 
     def _get_harvester(self) -> Any:
-        if self._harvester is None:
-            if self._cuenta_activa == radar_store.CUENTA_SECUNDARIA:
-                self._harvester = self._harvester_factory(profile_dir=self._perfil_secundario)
-            else:
-                self._harvester = self._harvester_factory()
+        self._harvester = self._harvester_de(self._cuenta_activa or radar_store.CUENTA_PRINCIPAL)
         return self._harvester
+
+    def _harvester_de(self, cuenta: str) -> Any:
+        if cuenta not in self._harvesters:
+            if cuenta == radar_store.CUENTA_SECUNDARIA:
+                self._harvesters[cuenta] = self._harvester_factory(profile_dir=self._perfil_secundario)
+            else:
+                self._harvesters[cuenta] = self._harvester_factory()
+        return self._harvesters[cuenta]
+
+    def ventana_de_lectura(self) -> Any:
+        """Donde se abren las pestañas de links y portales: la ventana de la secundaria (o la principal)."""
+        for cuenta in (radar_store.CUENTA_SECUNDARIA, radar_store.CUENTA_PRINCIPAL):
+            if cuenta in self.cuentas():
+                harvester = self._harvester_de(cuenta)
+                return harvester if hasattr(harvester, "en_pestana") else None
+        return None
 
     # ------------------------------------------------------------------
     # Cuentas de LinkedIn
@@ -1301,16 +1316,9 @@ class RadarLoop:
         return cuentas
 
     async def _usar_cuenta(self, cuenta: str) -> None:
-        """Deja activa `cuenta`. Si cambia, cierra antes el Edge de la otra: nunca hay dos abiertos."""
-        if cuenta == self._cuenta_activa:
-            return
-        harvester, self._harvester = self._harvester, None
-        if harvester is not None:
-            try:
-                await harvester.close()
-            except Exception:
-                logger.exception("[Radar] No se pudo cerrar el navegador al cambiar de cuenta")
+        """Deja activa `cuenta`. La ventana de la otra queda abierta: no se cierra ni se reabre en cada vuelta."""
         self._cuenta_activa = cuenta
+        self._harvester = self._harvesters.get(cuenta)
 
     def _pausa_de(self, cuenta: str) -> Optional[datetime]:
         try:

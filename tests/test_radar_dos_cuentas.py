@@ -1,7 +1,7 @@
 """Radar con dos cuentas de LinkedIn. Desde el 13/11 cada lectura usa la cuenta del perfil:
 `cuenta_feed` para el feed y `cuenta_busquedas` para las búsquedas (hoy, principal y secundaria). Si esa cuenta no
-puede (sin sesión, pausada o sin presupuesto), no se lee: nunca se cae en la otra. Nunca hay dos navegadores
-abiertos."""
+puede (sin sesión, pausada o sin presupuesto), no se lee: nunca se cae en la otra. Cada cuenta tiene su ventana,
+que queda abierta entre lecturas."""
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock
 
@@ -187,17 +187,11 @@ async def test_un_bloqueo_no_pasa_la_busqueda_a_la_principal(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_nunca_hay_dos_navegadores_abiertos(tmp_path):
+async def test_cada_cuenta_abre_su_ventana_una_sola_vez(tmp_path):
     radar, _, _ = _radar_dos_cuentas(tmp_path)
     await radar.run_cycle()
-    abiertos = set()
-    for accion, cuenta in radar._test_eventos:
-        if accion == "abre":
-            assert not abiertos, f"se abrió {cuenta} con {abiertos} todavía abierto"
-            abiertos.add(cuenta)
-        else:
-            abiertos.discard(cuenta)
-    assert radar._test_eventos == [("abre", PRINCIPAL), ("cierra", PRINCIPAL), ("abre", SECUNDARIA)]
+    await radar.run_cycle()
+    assert radar._test_eventos == [("abre", PRINCIPAL), ("abre", SECUNDARIA)]
 
 
 @pytest.mark.asyncio
@@ -217,10 +211,7 @@ async def test_el_feed_vuelve_a_la_principal_en_el_ciclo_siguiente(tmp_path):
     assert principal.calls == ["feed"] and secundaria.calls == ["q1"]
     await radar.run_cycle()
     assert principal.calls == ["feed", "feed"]
-    eventos = radar._test_eventos
-    vuelta = [i for i in range(len(eventos) - 1)
-              if eventos[i:i + 2] == [("cierra", SECUNDARIA), ("abre", PRINCIPAL)]]
-    assert vuelta, f"el feed del segundo ciclo tiene que cerrar la cuenta 2 y abrir la principal: {eventos}"
+    assert ("cierra", SECUNDARIA) not in radar._test_eventos and ("cierra", PRINCIPAL) not in radar._test_eventos
 
 
 # ---------------------------------------------------------------- inicio de sesión de la cuenta 2

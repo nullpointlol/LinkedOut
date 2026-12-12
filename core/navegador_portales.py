@@ -11,7 +11,7 @@ import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 import core.paths
 from core.portales import ErrorPortal, VerificacionPortal
@@ -58,10 +58,16 @@ class LectorPortales:
 
     async def tarjetas_bumeran(self, url: str, plazo_s: int) -> List[Dict[str, str]]:
         """Las tarjetas del listado; `plazo_s` (del perfil): cuánto se espera la página."""
+        anfitrion = _anfitrion()
+        if anfitrion is not None:
+            return await anfitrion.en_pestana(lambda p: self._tarjetas_en(p, url, plazo_s * 1000))
         return await self._run(self._tarjetas_sync, url, plazo_s * 1000)
 
     async def html(self, url: str, plazo_s: int) -> str:
         """El HTML de una página que no se deja leer por HTTP."""
+        anfitrion = _anfitrion()
+        if anfitrion is not None:
+            return await anfitrion.en_pestana(lambda p: self._html_en(p, url, plazo_s * 1000))
         return await self._run(self._html_sync, url, plazo_s * 1000)
 
     async def cerrar(self) -> None:
@@ -86,35 +92,50 @@ class LectorPortales:
             args=["--start-minimized"], viewport={"width": 1280, "height": 900})
         self._pagina = self._contexto.pages[0] if self._contexto.pages else self._contexto.new_page()
 
-    def _cargar_sync(self, url: str, plazo_ms: int, selector: Optional[str] = None, espera: str = "domcontentloaded") -> None:
-        self._abrir_sync()
+    @staticmethod
+    def _cargar_en(pagina: Any, url: str, plazo_ms: int, selector: Optional[str] = None,
+                   espera: str = "domcontentloaded") -> None:
         try:
-            self._pagina.goto(url, wait_until=espera, timeout=plazo_ms)
+            pagina.goto(url, wait_until=espera, timeout=plazo_ms)
             if selector:
                 # El listado se arma con JavaScript: se espera a que estén las tarjetas (o a que la página termine de cargar)
                 try:
-                    self._pagina.wait_for_selector(selector, timeout=plazo_ms)
+                    pagina.wait_for_selector(selector, timeout=plazo_ms)
                 except Exception:  # noqa: BLE001 — sin tarjetas: un listado vacío o una verificación (se mira abajo)
                     pass
-            titulo = self._pagina.title() or ""
-            cuerpo = (self._pagina.inner_text("body") or "")[:3000]
+            titulo = pagina.title() or ""
+            cuerpo = (pagina.inner_text("body") or "")[:3000]
         except Exception as e:  # noqa: BLE001 — se informa como error del portal
-            self._cerrar_sync()
             raise ErrorPortal(f"No se pudo leer la página: {type(e).__name__}") from None
         if _RE_DESAFIO.search(titulo) or _RE_DESAFIO.search(cuerpo):
             raise VerificacionPortal(f"El sitio pidió una verificación (captcha o desafío) en {url}: «{titulo or cuerpo[:80]}»")
 
-    def _tarjetas_sync(self, url: str, plazo_ms: int) -> List[Dict[str, str]]:
-        self._cargar_sync(url, plazo_ms, 'a[href*="/empleos/"]')
-        return list(self._pagina.evaluate(_JS_TARJETAS_BUMERAN) or [])
+    def _tarjetas_en(self, pagina: Any, url: str, plazo_ms: int) -> List[Dict[str, str]]:
+        self._cargar_en(pagina, url, plazo_ms, 'a[href*="/empleos/"]')
+        return list(pagina.evaluate(_JS_TARJETAS_BUMERAN) or [])
 
-    def _html_sync(self, url: str, plazo_ms: int) -> str:
-        self._cargar_sync(url, plazo_ms, espera="load")
+    def _html_en(self, pagina: Any, url: str, plazo_ms: int) -> str:
+        self._cargar_en(pagina, url, plazo_ms, espera="load")
         try:
-            self._pagina.wait_for_load_state("networkidle", timeout=plazo_ms)  # el aviso se arma con JavaScript
+            pagina.wait_for_load_state("networkidle", timeout=plazo_ms)  # el aviso se arma con JavaScript
         except Exception:  # noqa: BLE001 — se usa lo que haya cargado
             pass
-        return self._pagina.content() or ""
+        return pagina.content() or ""
+
+    def _en_propia_sync(self, fn: Callable[[Any], Any]) -> Any:
+        """Sin ventana de LinkedIn: su propio Edge, que se cierra si la página falla."""
+        self._abrir_sync()
+        try:
+            return fn(self._pagina)
+        except ErrorPortal:
+            self._cerrar_sync()
+            raise
+
+    def _tarjetas_sync(self, url: str, plazo_ms: int) -> List[Dict[str, str]]:
+        return self._en_propia_sync(lambda p: self._tarjetas_en(p, url, plazo_ms))
+
+    def _html_sync(self, url: str, plazo_ms: int) -> str:
+        return self._en_propia_sync(lambda p: self._html_en(p, url, plazo_ms))
 
     def _cerrar_sync(self) -> None:
         for cosa, metodo in ((self._contexto, "close"), (self._pw, "stop")):
@@ -127,6 +148,21 @@ class LectorPortales:
 
 
 _LECTOR: Optional[LectorPortales] = None
+# La ventana de LinkedIn donde se abren las pestañas de lectura (la registra el Radar); sin ella, Edge propio
+_ANFITRION: Optional[Callable[[], Any]] = None
+
+
+def usar_anfitrion(proveedor: Optional[Callable[[], Any]]) -> None:
+    global _ANFITRION
+    _ANFITRION = proveedor
+
+
+def _anfitrion() -> Any:
+    try:
+        return _ANFITRION() if _ANFITRION is not None else None
+    except Exception:  # noqa: BLE001 — sin anfitrión se lee con el Edge propio
+        logger.exception("[Portales] No se pudo usar la ventana de LinkedIn para leer")
+        return None
 
 
 def lector() -> LectorPortales:
