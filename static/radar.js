@@ -889,10 +889,12 @@
     const filtroPausado = !!S.estado.clasificacion_pausada;
     pintarAccion($('radarClasificacionBtn'), filtroPausado);
     pintarEstado($('radarClasificacionEstado'),
-      filtroPausado ? 'En pausa' : cuotaAgotada ? 'Esperando cuota' : 'Corriendo', filtroPausado || cuotaAgotada ? 'pausa' : 'activo');
+      (filtroPausado ? 'En pausa' : cuotaAgotada ? 'Esperando cuota' : 'Corriendo')
+        + esperando((Number(enCola.analizando) || 0) - (Number(enCola.preseleccionadas) || 0)),
+      filtroPausado || cuotaAgotada ? 'pausa' : 'activo');
     pintarAccion($('radarAnalisisBtn'), analisisPausado);
     pintarEstado($('radarAnalisisEstado'),
-      (analisisPausado ? 'En pausa' : cuotaAgotada ? 'Esperando cuota' : 'Corriendo') + esperando(enCola.analizando),
+      (analisisPausado ? 'En pausa' : cuotaAgotada ? 'Esperando cuota' : 'Corriendo') + esperando(enCola.preseleccionadas),
       analisisPausado || cuotaAgotada ? 'pausa' : 'activo');
     pintarAccion($('radarGeneracionBtn'), pausada);
     pintarEstado($('radarGeneracionEstado'),

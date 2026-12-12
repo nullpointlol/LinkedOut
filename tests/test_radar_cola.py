@@ -46,7 +46,7 @@ def _cola(radar):
 
 
 def test_cola_vacia(radar):
-    assert _cola(radar) == {"generando": 0, "analizando": 0, "actual": None, "eta_s": None,
+    assert _cola(radar) == {"generando": 0, "analizando": 0, "preseleccionadas": 0, "actual": None, "eta_s": None,
                             "backlog": {"activo": True, "quedan": 0}}
 
 
@@ -58,7 +58,7 @@ def test_cola_cuenta_estados_y_elige_el_generando_de_menor_id(radar):
     _post("LISTO")
     radar.etapas_generacion = {primero: "Redactando el mensaje"}
     cola = _cola(radar)
-    assert cola["generando"] == 2 and cola["analizando"] == 4
+    assert cola["generando"] == 2 and cola["analizando"] == 4 and cola["preseleccionadas"] == 1
     assert cola["actual"] == {"post_id": primero, "puesto": "Analista Funcional", "etapa": "Redactando el mensaje",
                               "progreso": None}
 

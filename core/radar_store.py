@@ -1004,6 +1004,11 @@ def resumen_cola(db_path: Optional[Path] = None, radar: Any = None) -> Dict[str,
             "ORDER BY COALESCE(gen_prioridad, 0) DESC, id"
         ).fetchall()
         quedan = conn.execute(f"SELECT COUNT(*) FROM linkedin_posts WHERE {_BACKLOG_ELEGIBLE}").fetchone()[0]
+        # Las que esperan el análisis completo: las del primer filtro con «sí» o «quizás», lo priorizado y lo manual
+        preseleccionadas = conn.execute(
+            "SELECT COUNT(*) FROM linkedin_posts WHERE estado = 'ANALIZANDO' OR (estado = 'OFERTA' AND ("
+            "json_extract(triage, '$.veredicto') IN ('si', 'quizas') OR COALESCE(prioridad, 0) > 0 OR fuente = ?))",
+            (FUENTE_MANUAL,)).fetchone()[0]
         telemetrias = [r[0] for r in conn.execute(
             "SELECT telemetry FROM postulaciones WHERE telemetry LIKE '%total_s%' ORDER BY id DESC LIMIT 20"
         ).fetchall()]
@@ -1063,6 +1068,7 @@ def resumen_cola(db_path: Optional[Path] = None, radar: Any = None) -> Dict[str,
     return {
         "generando": generando,
         "analizando": sum(int(conteo.get(e, 0)) for e in ("OFERTA", "ANALIZANDO", "NUEVO")),
+        "preseleccionadas": int(preseleccionadas),
         "actual": actual,
         "eta_s": eta_s,
         "backlog": {"activo": get_radar_state(db_path).get("backlog_activo", False), "quedan": quedan},
