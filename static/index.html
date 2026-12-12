@@ -784,7 +784,7 @@
           <h2 id="radarProcesosTitulo" class="dialogo-titulo">Procesos</h2>
           <button type="button" id="radarProcesosCerrar" title="Cerrar" aria-label="Cerrar" class="btn btn-ghost btn-icon"><svg class="ico" aria-hidden="true"><use href="/static/iconos.svg#x"></use></svg></button>
         </div>
-        <!-- Hoja rediseñada: Hoy, Qué corre, Portales, En curso y
+        <!-- Hoja: Hoy, Qué corre (etapas plegables), En curso, Mantenimiento y
              Avanzado. Un solo tipo de control en todas las filas: un botón que dice lo que hace (Pausar / Reanudar) -->
         <div class="proc-cuerpo">
           <p id="radarProcesosResumen" class="proc-meta" aria-live="polite">Nada en curso</p>
@@ -797,7 +797,12 @@
           <section class="proc-seccion" aria-labelledby="radarProcesosCorreTitulo">
             <h3 id="radarProcesosCorreTitulo" class="proc-seccion-titulo">Qué corre</h3>
             <p id="radarInterruptoresAyuda" class="proc-meta" hidden></p>
-            <div id="radarInterruptores" class="proc-filas">
+            <div id="radarInterruptores" class="proc-etapas">
+            <!-- Una etapa por paso de la oferta, en orden; plegada muestra solo su total (static/radar.js, renderCola) -->
+            <details class="plegable proc-etapa" id="radarEtapaEncontrar">
+              <summary><span class="proc-etapa-num">1</span><span class="proc-etapa-nombre">Encontrar</span><span id="radarEtapaEncontrarEstado" class="proc-etapa-punto" aria-hidden="true"></span><span id="radarEtapaEncontrarTotal" class="proc-etapa-total">0</span><svg class="ico chev" aria-hidden="true"><use href="/static/iconos.svg#chevron-down"></use></svg></summary>
+              <div class="proc-etapa-cuerpo">
+              <div class="proc-filas">
             <div class="proc-fila-control" id="radarFilaFeed">
               <div class="proc-fila-texto">
                 <span class="proc-fila-nombre">Leer mi feed</span>
@@ -816,6 +821,25 @@
             </div>
             <!-- Cuentas de LinkedIn: una línea de estado por cuenta (cuál busca ahora, cuál está en pausa) -->
             <div id="radarCuentasProcesos" hidden class="proc-cuentas" aria-label="Cuentas de LinkedIn"></div>
+              </div>
+          <div class="proc-etapa-portales" aria-labelledby="radarProcesosPortalesTitulo">
+            <!-- Plegable con interruptor general; cada portal guarda su propia pausa (static/radar.js, renderRadaresPortales) -->
+            <div class="proc-portales-cab">
+              <h3 id="radarProcesosPortalesTitulo" class="proc-seccion-titulo proc-plegar-titulo">
+                <button type="button" id="radarPortalesPlegar" class="proc-plegar" aria-expanded="false" aria-controls="radarPortalesInterruptores">
+                  <svg class="ico" aria-hidden="true"><use href="/static/iconos.svg#chevron-right"></use></svg>Portales <span id="radarPortalesResumen" class="proc-estado"></span>
+                </button>
+              </h3>
+              <button type="button" id="radarPortalesGeneralBtn" class="btn btn-sm proc-accion">Pausar</button>
+            </div>
+            <div id="radarPortalesInterruptores" class="proc-filas" hidden></div>
+          </div>
+              </div>
+            </details>
+            <details class="plegable proc-etapa" id="radarEtapaFiltro">
+              <summary><span class="proc-etapa-num">2</span><span class="proc-etapa-nombre">Primer filtro</span><span id="radarEtapaFiltroEstado" class="proc-etapa-punto" aria-hidden="true"></span><span id="radarEtapaFiltroTotal" class="proc-etapa-total">0</span><svg class="ico chev" aria-hidden="true"><use href="/static/iconos.svg#chevron-down"></use></svg></summary>
+              <div class="proc-etapa-cuerpo">
+              <div class="proc-filas">
             <div class="proc-fila-control" id="radarFilaClasificacion">
               <div class="proc-fila-texto">
                 <span class="proc-fila-nombre">Primer filtro</span>
@@ -824,6 +848,14 @@
               </div>
               <button type="button" id="radarClasificacionBtn" class="btn btn-sm proc-accion">Pausar</button>
             </div>
+              </div>
+              <div id="radarEtapaFiltroDesglose" class="proc-desglose"></div>
+              </div>
+            </details>
+            <details class="plegable proc-etapa" id="radarEtapaAnalisis">
+              <summary><span class="proc-etapa-num">3</span><span class="proc-etapa-nombre">Análisis completo</span><span id="radarEtapaAnalisisEstado" class="proc-etapa-punto" aria-hidden="true"></span><span id="radarEtapaAnalisisTotal" class="proc-etapa-total">0</span><svg class="ico chev" aria-hidden="true"><use href="/static/iconos.svg#chevron-down"></use></svg></summary>
+              <div class="proc-etapa-cuerpo">
+              <div class="proc-filas">
             <div class="proc-fila-control" id="radarFilaAnalisis">
               <div class="proc-fila-texto">
                 <span class="proc-fila-nombre">Análisis completo</span>
@@ -832,6 +864,14 @@
               </div>
               <button type="button" id="radarAnalisisBtn" class="btn btn-sm proc-accion">Pausar</button>
             </div>
+              </div>
+              <div id="radarEtapaAnalisisDesglose" class="proc-desglose"></div>
+              </div>
+            </details>
+            <details class="plegable proc-etapa" id="radarEtapaCv">
+              <summary><span class="proc-etapa-num">4</span><span class="proc-etapa-nombre">CV y mail</span><span id="radarEtapaCvEstado" class="proc-etapa-punto" aria-hidden="true"></span><span id="radarEtapaCvTotal" class="proc-etapa-total">0</span><svg class="ico chev" aria-hidden="true"><use href="/static/iconos.svg#chevron-down"></use></svg></summary>
+              <div class="proc-etapa-cuerpo">
+              <div class="proc-filas">
             <div class="proc-fila-control" id="radarFilaGeneracion">
               <div class="proc-fila-texto">
                 <span class="proc-fila-nombre">CV y mail urgentes</span>
@@ -848,19 +888,10 @@
               </div>
               <button type="button" id="radarBacklogBtn" class="btn btn-sm proc-accion">Reanudar</button>
             </div>
+              </div>
+              </div>
+            </details>
             </div>
-          </section>
-          <section class="proc-seccion" aria-labelledby="radarProcesosPortalesTitulo">
-            <!-- Plegable con interruptor general; cada portal guarda su propia pausa (static/radar.js, renderRadaresPortales) -->
-            <div class="proc-portales-cab">
-              <h3 id="radarProcesosPortalesTitulo" class="proc-seccion-titulo proc-plegar-titulo">
-                <button type="button" id="radarPortalesPlegar" class="proc-plegar" aria-expanded="false" aria-controls="radarPortalesInterruptores">
-                  <svg class="ico" aria-hidden="true"><use href="/static/iconos.svg#chevron-right"></use></svg>Portales <span id="radarPortalesResumen" class="proc-estado"></span>
-                </button>
-              </h3>
-              <button type="button" id="radarPortalesGeneralBtn" class="btn btn-sm proc-accion">Pausar</button>
-            </div>
-            <div id="radarPortalesInterruptores" class="proc-filas" hidden></div>
           </section>
           <section class="proc-seccion" aria-labelledby="radarProcesosEnCursoTitulo">
             <h3 id="radarProcesosEnCursoTitulo" class="proc-seccion-titulo">En curso <span id="radarEnCursoCuenta" class="proc-conteo">0</span></h3>

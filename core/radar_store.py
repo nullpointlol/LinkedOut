@@ -1009,6 +1009,9 @@ def resumen_cola(db_path: Optional[Path] = None, radar: Any = None) -> Dict[str,
             "SELECT COUNT(*) FROM linkedin_posts WHERE estado = 'ANALIZANDO' OR (estado = 'OFERTA' AND ("
             "json_extract(triage, '$.veredicto') IN ('si', 'quizas') OR COALESCE(prioridad, 0) > 0 OR fuente = ?))",
             (FUENTE_MANUAL,)).fetchone()[0]
+        desglose_filas = conn.execute(
+            "SELECT estado, COALESCE(fuente, 'busqueda'), json_extract(triage, '$.veredicto'), COUNT(*) FROM linkedin_posts "
+            "WHERE estado IN ('NUEVO', 'OFERTA', 'ANALIZANDO') GROUP BY 1, 2, 3").fetchall()
         telemetrias = [r[0] for r in conn.execute(
             "SELECT telemetry FROM postulaciones WHERE telemetry LIKE '%total_s%' ORDER BY id DESC LIMIT 20"
         ).fetchall()]
@@ -1069,10 +1072,28 @@ def resumen_cola(db_path: Optional[Path] = None, radar: Any = None) -> Dict[str,
         "generando": generando,
         "analizando": sum(int(conteo.get(e, 0)) for e in ("OFERTA", "ANALIZANDO", "NUEVO")),
         "preseleccionadas": int(preseleccionadas),
+        "desglose": _desglose_cola(desglose_filas),
         "actual": actual,
         "eta_s": eta_s,
         "backlog": {"activo": get_radar_state(db_path).get("backlog_activo", False), "quedan": quedan},
     }
+
+
+def _desglose_cola(filas: List[Any]) -> Dict[str, Dict[str, Any]]:
+    """Por origen (feed, búsquedas, portales, manual): lo que espera el primer filtro y lo que espera el análisis
+    completo, este con «sí» y «quizás» aparte."""
+    def origen(fuente: str) -> str:
+        return fuente if fuente in ("feed", "busqueda", FUENTE_MANUAL) else "portales"
+    filtro: Dict[str, int] = {}
+    analisis: Dict[str, Dict[str, int]] = {}
+    for estado, fuente, veredicto, n in filas:
+        o = origen(fuente)
+        if estado == "ANALIZANDO" or (estado == "OFERTA" and (veredicto in ("si", "quizas") or o == FUENTE_MANUAL)):
+            fila = analisis.setdefault(o, {"si": 0, "quizas": 0, "otras": 0})
+            fila[veredicto if veredicto in ("si", "quizas") else "otras"] += int(n)
+        else:
+            filtro[o] = filtro.get(o, 0) + int(n)
+    return {"filtro": filtro, "analisis": analisis}
 
 
 def _sin_estado_previo(conn: sqlite3.Connection, post_id: int, fields: Dict[str, Any]) -> None:

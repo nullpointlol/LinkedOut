@@ -213,33 +213,28 @@ async def test_relee_links_aunque_el_analisis_ya_lo_haya_intentado(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_sin_nada_rescatable_queda_con_lo_intentado_y_frena_a_los_dos_intentos(monkeypatch):
+async def test_sin_nada_rescatable_queda_ignorada_con_lo_intentado_y_no_se_repite(monkeypatch):
     pid = incompleta(CORTO_SIN_CONTACTO, puesto="Senior IT Specialist")
     harvester = HarvesterFalso(None)
     loop = motor(monkeypatch, harvester=harvester)
     await loop.rescatar_capturas()
     post = radar_store.get_post(pid)
-    assert post["estado"] == "ERROR"
-    assert post["error"] == ("Captura incompleta (revisada 09/11 10:30): no se pudo releer la publicación, "
-                             "sin imagen, sin links, sin email")
+    assert post["estado"] == "IGNORADA" and not post["error"]
+    assert post["analisis"]["no_apto"]["motivos"][0]["texto"] == (
+        "Sin datos suficientes: no se pudo releer la publicación, sin imagen, sin links, sin email")
     assert post["rescate_intentos"] == 1
-    await loop.rescatar_capturas()
-    assert radar_store.get_post(pid)["rescate_intentos"] == 2
     assert await loop.rescatar_capturas() == {"revisados": 0, "rescatados": 0, "siguen_incompletos": 0}
-    assert harvester.recapturar_post.await_count == 2
-    assert radar_store.candidatos_rescate(2, 10) == []
+    assert harvester.recapturar_post.await_count == 1
 
 
 @pytest.mark.asyncio
-async def test_un_segundo_barrido_pasa_a_los_que_faltan_antes_de_repetir(monkeypatch):
+async def test_cada_captura_se_revisa_una_sola_vez(monkeypatch):
     ids = [incompleta(CORTO_SIN_CONTACTO, post_url="") for _ in range(5)]
     loop = motor(monkeypatch)
     await loop.rescatar_capturas()
     await loop.rescatar_capturas()
-    intentos = {pid: radar_store.get_post(pid)["rescate_intentos"] for pid in ids}
-    # 3 + 3: los 5 una vez y recién después el más nuevo por segunda vez
-    assert sorted(intentos.values()) == [1, 1, 1, 1, 2]
-    assert intentos[ids[-1]] == 2
+    # 3 + 2: cada uno se revisa una sola vez
+    assert [radar_store.get_post(pid)["rescate_intentos"] for pid in ids] == [1] * 5
 
 
 @pytest.mark.asyncio
@@ -259,9 +254,9 @@ async def test_no_toca_un_post_que_cambio_durante_el_rescate(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_analisis_pausado_no_rescata(monkeypatch):
+async def test_primer_filtro_pausado_no_rescata(monkeypatch):
     pid = incompleta(CORTO_EMAIL)
-    radar_store.update_radar_state(analisis_pausado=True)
+    radar_store.update_radar_state(clasificacion_pausada=True)
     loop = motor(monkeypatch)
     assert await loop.rescatar_capturas() == {"revisados": 0, "rescatados": 0, "siguen_incompletos": 0}
     assert radar_store.get_post(pid)["estado"] == "ERROR"

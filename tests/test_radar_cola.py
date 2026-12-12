@@ -46,7 +46,7 @@ def _cola(radar):
 
 
 def test_cola_vacia(radar):
-    assert _cola(radar) == {"generando": 0, "analizando": 0, "preseleccionadas": 0, "actual": None, "eta_s": None,
+    assert _cola(radar) == {"generando": 0, "analizando": 0, "preseleccionadas": 0, "desglose": {"filtro": {}, "analisis": {}}, "actual": None, "eta_s": None,
                             "backlog": {"activo": True, "quedan": 0}}
 
 
@@ -90,3 +90,13 @@ def test_eta_ignora_tiempos_no_finitos_y_status_no_falla(radar, valor):
     _postulacion_con_total(valor)
     _postulacion_con_total(100.0)
     assert _cola(radar)["eta_s"] == 100
+
+
+def test_desglose_por_origen_separa_primer_filtro_y_analisis():
+    from core.radar_store import _desglose_cola
+    filas = [("NUEVO", "feed", None, 2), ("OFERTA", "busqueda", None, 3), ("OFERTA", "busqueda", "si", 4),
+             ("OFERTA", "jooble", "quizas", 1), ("OFERTA", "manual", None, 1), ("ANALIZANDO", "feed", "si", 1)]
+    assert _desglose_cola(filas) == {
+        "filtro": {"feed": 2, "busqueda": 3},
+        "analisis": {"busqueda": {"si": 4, "quizas": 0, "otras": 0}, "portales": {"si": 0, "quizas": 1, "otras": 0},
+                     "manual": {"si": 0, "quizas": 0, "otras": 1}, "feed": {"si": 1, "quizas": 0, "otras": 0}}}

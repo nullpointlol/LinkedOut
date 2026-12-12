@@ -904,6 +904,8 @@
     pintarAccion($('radarBacklogBtn'), !fondoActivo);
     pintarEstado($('radarBacklogQuedan'),
       (fondoActivo ? 'Corriendo' : 'En pausa') + esperando(colas.fondo && colas.fondo.total), fondoActivo ? 'activo' : 'pausa');
+    renderEtapas(enCola, colas, { filtro: filtroPausado || cuotaAgotada, analisis: analisisPausado || cuotaAgotada,
+      cv: (pausada && !fondoActivo) || cuotaAgotada });
     const filaGen = $('radarFilaGeneracion');
     const detGen = filaGen && filaGen.querySelector ? filaGen.querySelector('.proc-fila-detalle') : null;
     if (detGen && colas.dias_prioritaria) {
@@ -1331,6 +1333,53 @@
     }
   }
 
+  const NOMBRE_ORIGEN = { feed: 'Mi feed', busqueda: 'Búsquedas', portales: 'Portales', manual: 'Cargadas a mano' };
+
+  /** Desglose por origen de una etapa: «Búsquedas · 82 (15 sí · 67 quizás)». */
+  function lineasDesglose(porOrigen, conVeredicto) {
+    return ['feed', 'busqueda', 'portales', 'manual'].map((o) => {
+      const v = porOrigen && porOrigen[o];
+      if (!conVeredicto) return Number(v) > 0 ? `${NOMBRE_ORIGEN[o]} · ${Number(v)}` : '';
+      if (!v) return '';
+      const total = (Number(v.si) || 0) + (Number(v.quizas) || 0) + (Number(v.otras) || 0);
+      const partes = [v.si ? `${v.si} sí` : '', v.quizas ? `${v.quizas} quizás` : '', v.otras ? `${v.otras} a mano o priorizadas` : ''].filter(Boolean);
+      return total ? `${NOMBRE_ORIGEN[o]} · ${total}${partes.length ? ` (${partes.join(' · ')})` : ''}` : '';
+    }).filter(Boolean);
+  }
+
+  function pintarDesglose(cont, lineas) {
+    if (!cont) return;
+    cont.textContent = '';
+    (lineas.length ? lineas : ['Nada esperando']).forEach((t) => {
+      const p = document.createElement('p');
+      p.className = 'proc-desglose-linea';
+      p.textContent = t;
+      cont.appendChild(p);
+    });
+  }
+
+  /** Cabecera de cada etapa plegada: su total y un punto de color (en pausa o corriendo). */
+  function renderEtapas(enCola, colas, pausadas) {
+    const desglose = (enCola && enCola.desglose) || {};
+    const preselec = Number(enCola && enCola.preseleccionadas) || 0;
+    const filtro = Math.max(0, (Number(enCola && enCola.analizando) || 0) - preselec);
+    const cv = (Number(colas.prioritaria && colas.prioritaria.total) || 0) + (Number(colas.fondo && colas.fondo.total) || 0);
+    const poner = (id, total, pausa) => {
+      const t = $(id + 'Total');
+      if (t) t.textContent = String(total);
+      const p = $(id + 'Estado');
+      if (p && p.dataset) p.dataset.estado = pausa ? 'pausa' : 'activo';
+    };
+    const buscando = !!S.estado.desired_running && (!!S.estado.feed_activo || !!S.estado.busquedas_activas);
+    const punto = $('radarEtapaEncontrarEstado');
+    if (punto && punto.dataset) punto.dataset.estado = buscando ? 'activo' : 'pausa';
+    poner('radarEtapaFiltro', filtro, pausadas.filtro);
+    poner('radarEtapaAnalisis', preselec, pausadas.analisis);
+    poner('radarEtapaCv', cv, pausadas.cv);
+    pintarDesglose($('radarEtapaFiltroDesglose'), lineasDesglose(desglose.filtro, false));
+    pintarDesglose($('radarEtapaAnalisisDesglose'), lineasDesglose(desglose.analisis, true));
+  }
+
   async function alternarClasificacion() {
     const btn = $('radarClasificacionBtn');
     if (!btn) return;
@@ -1476,6 +1525,10 @@
 
     const topesEl = $('radarProcesosTopes');
     if (topesEl && data.topes) renderTopes(topesEl, data.topes);
+    const encontrados = $('radarEtapaEncontrarTotal');
+    if (encontrados && data.topes) {
+      encontrados.textContent = String((Number(data.topes.leidos_feed) || 0) + (Number(data.topes.leidos_busquedas) || 0));
+    }
 
     const cuotaEl = $('radarProcesosCuota');
     if (cuotaEl) {

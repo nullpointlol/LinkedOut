@@ -245,11 +245,12 @@ MOTIVO_NO_OFERTA = "El clasificador no lo vio como oferta"
 MOTIVO_REPUBLICADA = "republicada"
 
 # Rescate de fondo de las «Captura incompleta»: al final de cada ciclo (25–35 min)
-# con al menos 20 min entre barridos, hasta 3 por barrido y 2 intentos por post. Relee la publicación,
-# la imagen y los links, y decide con `aviso_util`.
+# con al menos 20 min entre barridos, hasta 3 por barrido y una sola revisión por post (poco texto no es temporal).
+# Relee la publicación, la imagen y los links, y decide con `aviso_util`; si sigue sin datos, queda ignorada.
 RESCATE_CADA_S = 20 * 60
 RESCATE_POR_BARRIDO = 3
-RESCATE_MAX_INTENTOS = 2
+RESCATE_MAX_INTENTOS = 1
+MOTIVO_SIN_DATOS = "Sin datos suficientes"
 # Reintento automático de un análisis que falló por la IA (timeout, 503 o respuesta inválida).
 # Reglas a la vista para el usuario: minutos que el post espera en ERROR antes de volver solo a OFERTA, y
 # cuántas veces vuelve solo; después queda en ERROR y lo reintenta el botón Analizar. Nunca con el análisis
@@ -2047,7 +2048,7 @@ class RadarLoop:
         ahora = self._reloj()
         if self._ultimo_rescate is not None and ahora - self._ultimo_rescate < RESCATE_CADA_S:
             return
-        if not self.is_running or radar_store.get_radar_state().get("analisis_pausado"):
+        if not self.is_running or radar_store.get_radar_state().get("clasificacion_pausada"):
             return
         self._ultimo_rescate = ahora
         await self.rescatar_capturas()
@@ -2109,9 +2110,9 @@ class RadarLoop:
     async def rescatar_capturas(self, maximo: int = RESCATE_POR_BARRIDO) -> Dict[str, int]:
         """Revisa hasta `maximo` ofertas en «Captura incompleta»: relee publicación, imagen y links;
         si con eso es un aviso útil vuelve a `OFERTA` (análisis → CV y mail), si no queda en `ERROR`
-        con lo intentado. Con `analisis_pausado` no hace nada."""
+        con lo intentado. Con el primer filtro en pausa no hace nada."""
         resultado = {"revisados": 0, "rescatados": 0, "siguen_incompletos": 0}
-        if radar_store.get_radar_state().get("analisis_pausado"):
+        if radar_store.get_radar_state().get("clasificacion_pausada"):
             return resultado
         for post in radar_store.candidatos_rescate(RESCATE_MAX_INTENTOS, maximo):
             if post["id"] in self._rescatando or post["id"] in self.en_vuelo:
@@ -2211,10 +2212,14 @@ class RadarLoop:
             intentado.append("sin puesto detectado")
         if not tiene_email(preparado) and not extract_emails(texto_capturado(preparado)):
             intentado.append("sin email")
-        cuando = self._now().strftime("%d/%m %H:%M")
-        error = f"{radar_store.PREFIJO_CAPTURA_INCOMPLETA} (revisada {cuando}): {', '.join(intentado)}"
-        radar_store.update_post(post_id, error=error, rescate_intentos=intentos, rescate_at=ahora)
-        logger.info(f"[Radar] Rescate del post {post_id}: sigue incompleta ({', '.join(intentado)})")
+        # Revisada a fondo y sin datos: no es un error temporal, queda ignorada con lo intentado
+        detalle = f"{MOTIVO_SIN_DATOS}: {', '.join(intentado)}"
+        analisis = dict(actual.get("analisis") or {}) if isinstance(actual.get("analisis"), dict) else {}
+        analisis["no_apto"] = {"motivos": [{"requisito": MOTIVO_SIN_DATOS, "categoria": "CAPTURA", "texto": detalle}],
+                               "desde": "ERROR"}
+        radar_store.update_post(post_id, estado="IGNORADA", error=None, analisis=analisis,
+                                rescate_intentos=intentos, rescate_at=ahora)
+        logger.info(f"[Radar] Rescate del post {post_id}: sin datos, ignorada ({', '.join(intentado)})")
         await self._emitir_post(post_id)
         return False
 

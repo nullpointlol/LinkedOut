@@ -338,6 +338,19 @@ button.req-estado:hover { background: var(--bg-hover); }
   display: flex; flex-direction: column; min-width: 0; overflow: hidden;
   background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
 }
+.proc-etapas { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+details.proc-etapa > summary { min-height: 44px; padding: var(--sp-2) var(--sp-3); cursor: pointer; }
+.proc-etapa-num { flex: none; width: 20px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.proc-etapa-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-14); font-weight: var(--fw-medium); color: var(--text-primary); }
+.proc-etapa-punto { flex: none; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--text-muted); }
+.proc-etapa-punto[data-estado="activo"] { background: var(--success); }
+.proc-etapa-punto[data-estado="pausa"] { background: var(--warning); }
+.proc-etapa-total { min-width: 3ch; text-align: right; font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+details.proc-etapa > summary .chev { margin-left: 0; }
+.proc-etapa-cuerpo { display: flex; flex-direction: column; gap: var(--sp-2); padding: 0 var(--sp-3) var(--sp-3); }
+.proc-etapa-portales { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.proc-desglose { display: flex; flex-direction: column; gap: 2px; padding: 0 var(--sp-3); }
+.proc-desglose-linea { margin: 0; font-size: var(--fs-12); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .proc-portales-cab { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
 .proc-plegar-titulo { flex: 1; min-width: 0; }
 .proc-plegar { display: flex; flex: 1; align-items: center; gap: var(--sp-2); min-width: 0; min-height: 40px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }

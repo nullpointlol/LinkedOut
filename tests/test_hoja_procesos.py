@@ -47,6 +47,8 @@ def _abrir_hoja(page):
     page.click("#radarProcesosFlecha")
     page.wait_for_selector("#radarProcesosPanel:not([hidden])")
     page.wait_for_timeout(600)
+    assert page.evaluate("() => [...document.querySelectorAll('details.proc-etapa')].every(d => !d.open)")  # etapas plegadas
+    page.evaluate("() => document.querySelectorAll('details.proc-etapa').forEach(d => { d.open = true; })")
     assert page.locator("#radarPortalesInterruptores").is_hidden()  # Portales empieza plegado
     page.click("#radarPortalesPlegar")
     page.wait_for_selector("#radarPortalesInterruptores:not([hidden])")
@@ -75,8 +77,8 @@ def test_secciones_fichas_y_un_solo_tipo_de_control(navegador, portal, ancho):  
         assert all(f[1].replace("/", "").replace("—", "0").isdigit() for f in fichas), fichas
         assert page.locator("#radarProcesosPanel [role=switch]").count() == 0
         filas = page.evaluate(MEDIR_FILAS)
-        assert [f["id"] for f in filas[:6]] == FILAS, filas
-        portales = [f for f in filas[6:]]
+        assert [f["id"] for f in filas if f["id"] in FILAS] == FILAS, filas  # etapas en el orden de la oferta
+        portales = [f for f in filas if not f["id"]]
         assert len(portales) >= 2, filas
         for f in filas:
             assert f["n"] == 1 and f["boton"] in ("Pausar", "Reanudar", "Limpiar"), f

@@ -546,6 +546,16 @@
       "texto": "Reanudar"
     },
     {
+      "clave": "#radarPortalesPlegar",
+      "vista": "radar",
+      "texto": "Portales"
+    },
+    {
+      "clave": "#radarPortalesGeneralBtn",
+      "vista": "radar",
+      "texto": "Pausar"
+    },
+    {
       "clave": "#radarClasificacionBtn",
       "vista": "radar",
       "texto": "Pausar"
@@ -564,16 +574,6 @@
       "clave": "#radarBacklogBtn",
       "vista": "radar",
       "texto": "Reanudar"
-    },
-    {
-      "clave": "#radarPortalesPlegar",
-      "vista": "radar",
-      "texto": "Portales"
-    },
-    {
-      "clave": "#radarPortalesGeneralBtn",
-      "vista": "radar",
-      "texto": "Pausar"
     },
     {
       "clave": "#radarLimpiezaBtn",
