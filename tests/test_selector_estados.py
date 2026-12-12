@@ -16,7 +16,8 @@ from tests.test_ui_navegador import _abrir, _sembrar_radar, navegador, portal  #
 
 pytestmark = [pytest.mark.ui, pytest.mark.timeout(240)]
 
-ESTADOS = [("RELEVANTES", "Relevantes"), ("PENDIENTES", "Por analizar"), ("ANALIZADA", "Analizadas"),
+ESTADOS = [("RELEVANTES", "Relevantes"), ("PENDIENTES", "Sin clasificar"), ("PRESELECCION", "Preseleccionadas"),
+           ("ANALIZADA", "Bajo el umbral"),
            ("LISTO", "Listas"), ("GENERANDO", "Generando"), ("ENVIADO", "Enviadas"), ("DESCARTADO", "Descartadas"),
            ("ERROR", "Con error"), ("TODOS", "Todas"), ("IGNORADA", "Ignoradas")]
 

@@ -22,7 +22,7 @@
   // La lista de cada sección se guarda en memoria: volver a una sección la dibuja al instante y solo se
   // pide de nuevo pasado este tiempo (los eventos SSE la mantienen al día mientras tanto)
   const VIGENCIA_CACHE_MS = 60000;
-  const FILTROS = ['RELEVANTES', 'PENDIENTES', 'ANALIZADA', 'LISTO', 'GENERANDO', 'ENVIADO', 'DESCARTADO', 'ERROR', 'TODOS', 'IGNORADA'];
+  const FILTROS = ['RELEVANTES', 'PENDIENTES', 'PRESELECCION', 'ANALIZADA', 'LISTO', 'GENERANDO', 'ENVIADO', 'DESCARTADO', 'ERROR', 'TODOS', 'IGNORADA'];
   // Estados en los que el post ya tiene (o está generando) su CV
   const CON_CV = ['GENERANDO', 'LISTO', 'ENVIANDO', 'ENVIADO'];
   const ALCANCES_FILTRO = ['TODAS', 'ARGENTINA', 'EXTERIOR_COMPATIBLE'];
@@ -36,10 +36,10 @@
 
   // Modelo de estados del usuario: texto del badge y, aparte, el detalle («sub») de los pendientes.
   const ETIQUETA_ESTADO = {
-    NUEVO: { texto: 'Pendiente', sub: 'sin clasificar' },
-    OFERTA: { texto: 'Pendiente', sub: 'por analizar' },
-    ANALIZANDO: { texto: 'Pendiente', sub: 'analizando' },
-    ANALIZADA: { texto: 'Analizada', sub: '' },
+    NUEVO: { texto: 'Sin clasificar', sub: '' },
+    OFERTA: { texto: 'Sin clasificar', sub: '' },
+    ANALIZANDO: { texto: 'Preseleccionada', sub: 'analizando' },
+    ANALIZADA: { texto: 'Bajo el umbral', sub: '' },
     GENERANDO: { texto: 'Generando', sub: '' },
     LISTO: { texto: 'Lista para enviar', sub: '' },
     ENVIANDO: { texto: 'Enviando', sub: '' },
@@ -183,16 +183,19 @@
   }
 
   /** Chip de filtro → ¿se muestra este post? (ENVIANDO se agrupa con Enviados). RELEVANTES (default)
-   *  son las ofertas: todo menos lo sin clasificar (NUEVO) y lo descartado; PENDIENTES es lo que
-   *  todavía no se analizó (NUEVO, OFERTA, ANALIZANDO). */
+   *  son las ofertas: todo menos lo sin clasificar (NUEVO) y lo descartado; PENDIENTES, sin primer filtro;
+   *  PRESELECCION, con «sí» o «quizás» esperando el análisis completo; ANALIZADA, analizada bajo el umbral. */
   function coincideFiltro(post, filtro) {
     const e = post.estado;
+    const preseleccionada = (e === 'OFERTA' && !!post.veredicto) || e === 'ANALIZANDO' || (e === 'ANALIZADA' && !!post.solo_veredicto);
     if (e === 'IGNORADA') return filtro === 'IGNORADA' || (filtro === 'NO_APTO' && motivosNoApto(post).length > 0);
     switch (filtro) {
       case 'NO_APTO': return motivosNoApto(post).length > 0;
       case 'TODOS': return true;
       case 'RELEVANTES': return e !== 'NUEVO' && e !== 'DESCARTADO';
-      case 'PENDIENTES': return e === 'NUEVO' || e === 'OFERTA' || e === 'ANALIZANDO';
+      case 'PENDIENTES': return e === 'NUEVO' || (e === 'OFERTA' && !post.veredicto);
+      case 'PRESELECCION': return preseleccionada;
+      case 'ANALIZADA': return e === 'ANALIZADA' && !preseleccionada;
       case 'ENVIADO': return e === 'ENVIADO' || e === 'ENVIANDO';
       default: return e === filtro;
     }
@@ -239,6 +242,9 @@
       };
     }
     if (estado === 'LISTO' && post.aprobado_at) return { ...POR_ENVIAR };
+    if ((estado === 'OFERTA' && post.veredicto) || (estado === 'ANALIZADA' && post.solo_veredicto)) {
+      return { texto: 'Preseleccionada', sub: 'espera el análisis completo' };
+    }
     // También el ERROR por CV no aprobado (CVNoAprobado): se revisa, no es una falla del sistema
     if ((estado === 'LISTO' || estado === 'ERROR') && auditoriaNoAprobada(post)) {
       return { texto: REVISAR_AUDITORIA, sub: motivosAuditoria(post)[0] || '', clase: 'chip-warn' };
@@ -2103,8 +2109,9 @@
       if (a.empresa) out.empresa = a.empresa;
       if (a.match_score !== undefined && a.match_score !== null) out.match_score = a.match_score;
       out.oferta_cerrada = !!a.oferta_cerrada;
-      out.veredicto = a.solo_veredicto ? (a.veredicto || '') : '';
-      out.motivo_veredicto = a.solo_veredicto ? (a.motivo_veredicto || '') : '';
+      if (a.veredicto) out.veredicto = a.veredicto;
+      if (a.motivo_veredicto) out.motivo_veredicto = a.motivo_veredicto;
+      if (a.solo_veredicto) out.solo_veredicto = true;
     }
     // El detalle (trae la postulación) solo lleva `auditoria_ok` si la auditoría no aprobó: sin el campo, aprobó
     // (pisa el «Revisar» que haya quedado de la lista tras corregir)
@@ -2318,7 +2325,8 @@
       <div class="oferta-sub">${escapeHtml(linea2)}</div>
       <div data-score class="oferta-meta">
         ${badgeMatch(p.match_score, Boolean(afinidad && afinidad.mayormenteAprendido))}
-        ${p.veredicto === 'quizas' ? `<span class="chip chip-warn" title="${escapeHtml(p.motivo_veredicto || 'Encaja en parte')}: se analiza entera si generás el CV">Quizás</span>` : ''}
+        ${p.veredicto === 'quizas' ? `<span class="chip chip-warn" title="${escapeHtml(p.motivo_veredicto || 'Encaja en parte')}">Quizás</span>` : ''}
+        ${p.veredicto === 'si' && p.estado !== 'LISTO' ? `<span class="chip chip-info" title="${escapeHtml(p.motivo_veredicto || 'Encaja')}">Sí</span>` : ''}
         ${p.oferta_cerrada ? '<span class="chip chip-danger" title="La página de la oferta dice que ya no acepta postulaciones">cerrada</span>' : ''}
         ${badgeAlcance(p)}
         <span class="oferta-canal" title="${escapeHtml(nombreCanal(p.canal))}">${escapeHtml(iconoCanal(p.canal))}</span>
@@ -2507,7 +2515,7 @@
       let texto = enFiltro;
       const pendientes = manuales.filter((p) => p.estado === 'NUEVO').length;
       if (S.filtro === 'RELEVANTES' && pendientes > 0) {
-        texto += ` (hay ${pendientes} sin clasificar: chip Por analizar)`;
+        texto += ` (hay ${pendientes} sin clasificar: chip Sin clasificar)`;
       }
       return texto;
     }
@@ -2522,7 +2530,7 @@
     let texto = enFiltro;
     const pendientes = delPanel.filter((p) => p.estado === 'NUEVO').length;
     if (S.filtro === 'RELEVANTES' && pendientes > 0) {
-      texto += ` (hay ${pendientes} sin clasificar: chip Por analizar)`;
+      texto += ` (hay ${pendientes} sin clasificar: chip Sin clasificar)`;
     }
     return texto;
   }
@@ -3022,7 +3030,7 @@
       case 'DESCARTADO': return p.descarte && p.descarte.largo ? `Descartada: ${p.descarte.largo}.` : 'Descartada.';
       case 'REVISAR': return 'Ubicación desconocida.';
       case 'NUEVO': return 'Sin clasificar.';
-      case 'OFERTA': return 'En cola de análisis.';
+      case 'OFERTA': return p.veredicto ? 'Preseleccionada: espera el análisis completo.' : 'Sin clasificar.';
       case 'ANALIZANDO': return 'Analizando…';
       case 'ANALIZADA': return '';
       case 'ERROR': return p.postulacion_id ? 'Falló la generación o el envío.' : 'Falló el análisis.';

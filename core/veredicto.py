@@ -1,5 +1,6 @@
 """Veredicto en lote: sí, quizás o no por oferta, sin análisis requisito por requisito."""
 import json
+import re
 import unicodedata
 from typing import Any, Dict, List, Optional
 
@@ -55,7 +56,7 @@ Criterio:
 {_roles_del_perfil(roles or {})}
 - "bloqueo": si choca con una restricción, su categoría ({", ".join(BLOQUEOS)}); si no, null.
 {REGLA_DATOS_DE_TERCEROS.format(tag="post")}
-Respondé SOLO un JSON: {{"r": [{{"id": <id>, "v": "si"|"quizas"|"no", "bloqueo": null|"...", "motivo": "<máx 12 palabras>"}}]}}
+Respondé SOLO un JSON, una fila por oferta: {{"r": [[<id>, "si"|"quizas"|"no", null|"<bloqueo>", "<motivo, máx 12 palabras, sin comillas>"]]}}
 
 OFERTAS:
 {ofertas}"""
@@ -77,11 +78,15 @@ async def veredicto_lote(posts: List[Dict[str, Any]], experiencia: str,
     except Exception as e:
         raise VeredictoError(f"Falló la llamada al modelo: {e}") from e
     filas = respuesta.get("r") if isinstance(respuesta, dict) else respuesta
+    if filas is None and isinstance(respuesta, dict) and isinstance(respuesta.get("raw"), str):
+        filas = _filas_sueltas(respuesta["raw"])  # JSON roto: se rescata cada oferta que se pueda leer
     if not isinstance(filas, list):
         raise VeredictoError("La respuesta no trae la lista de veredictos")
     ids = {int(p["id"]) for p in posts}
     resultado: Dict[int, Dict[str, Any]] = {}
     for fila in filas:
+        if isinstance(fila, list) and len(fila) >= 2:  # formato compacto [id, v, bloqueo, motivo]
+            fila = dict(zip(("id", "v", "bloqueo", "motivo"), fila))
         try:
             pid = int(fila["id"])
             v = unicodedata.normalize("NFKD", str(fila["v"]).strip().lower()).encode("ascii", "ignore").decode()
@@ -106,6 +111,19 @@ def analisis_de_veredicto(veredicto: Dict[str, Any], triage: Dict[str, Any]) -> 
         analisis["no_apto"] = {"motivos": [{"requisito": motivo, "categoria": veredicto["bloqueo"] or "AFINIDAD",
                                             "texto": motivo}], "desde": "ANALIZADA"}
     return analisis
+
+
+def _filas_sueltas(texto: str) -> List[Dict[str, Any]]:
+    filas = []
+    for objeto in re.findall(r"\{[^{}]*\}", texto):
+        pid = re.search(r'"id"\s*:\s*"?(\d+)', objeto)
+        v = re.search(r'"v"\s*:\s*"([^"]+)"', objeto)
+        if pid and v:
+            bloqueo = re.search(r'"bloqueo"\s*:\s*"([^"]*)"', objeto)
+            motivo = re.search(r'"motivo"\s*:\s*"((?:[^"\\]|\\.)*)"', objeto)
+            filas.append({"id": pid.group(1), "v": v.group(1), "bloqueo": bloqueo.group(1) if bloqueo else None,
+                          "motivo": motivo.group(1) if motivo else ""})
+    return filas
 
 
 def es_solo_veredicto(analisis: Any) -> bool:

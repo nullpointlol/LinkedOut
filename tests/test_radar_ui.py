@@ -67,10 +67,10 @@ def test_radar_filters_states(soup):
     botones = soup.find(id="radarFiltros").find_all("button")
     estados = [b.get("data-estado") for b in botones]
     assert sorted(estados) == sorted([
-        "RELEVANTES", "PENDIENTES", "ANALIZADA", "LISTO", "GENERANDO", "ENVIADO", "DESCARTADO", "ERROR", "TODOS",
+        "RELEVANTES", "PENDIENTES", "PRESELECCION", "ANALIZADA", "LISTO", "GENERANDO", "ENVIADO", "DESCARTADO", "ERROR", "TODOS",
         "IGNORADA",  # temporal
     ])
-    assert len(estados) == 10
+    assert len(estados) == 11
 
 
 def test_panels_are_named_feed_general_and_mi_feed(soup):
@@ -1209,7 +1209,7 @@ T.S.posts.clear();
 r.sinPosts = T.textoVacio(true);
 console.log(JSON.stringify(r));
 """)
-    assert out["feedRel"] == "No hay ofertas en este filtro. (hay 2 sin clasificar: chip Por analizar)"
+    assert out["feedRel"] == "No hay ofertas en este filtro. (hay 2 sin clasificar: chip Sin clasificar)"
     assert out["busqRel"] == "No hay ofertas en este filtro."
     assert out["feedPend"] == "No hay ofertas en este filtro."
     assert out["sinPosts"].startswith("Todavía no hay ofertas de tu feed")
@@ -1238,7 +1238,7 @@ const ps = ['NUEVO', 'OFERTA', 'ANALIZANDO', 'ANALIZADA', 'DESCARTADO'].map((e, 
 const ids = (f) => ps.filter((p) => U.coincideFiltro(p, f)).map((p) => p.estado);
 console.log(JSON.stringify({rel: ids('RELEVANTES'), pen: ids('PENDIENTES'), ana: ids('ANALIZADA')}));
 """)
-    assert out == {"rel": ["OFERTA", "ANALIZANDO", "ANALIZADA"], "pen": ["NUEVO", "OFERTA", "ANALIZANDO"], "ana": ["ANALIZADA"]}
+    assert out == {"rel": ["OFERTA", "ANALIZANDO", "ANALIZADA"], "pen": ["NUEVO", "OFERTA"], "ana": ["ANALIZADA"]}
 
 
 def test_cards_have_analizar_and_generar_cv_buttons():
@@ -1619,7 +1619,7 @@ console.log(JSON.stringify({
   clasesE: todasClases(nE).join(' ')
 }));
 """)
-    assert "Analizada" in out["textoA"]
+    assert "Bajo el umbral" in out["textoA"]
     assert "Error" in out["textoE"]
     assert out["textoA"] != out["textoE"]
     assert "chip-ok" in out["clasesA"]  # rediseño E2: tono por chip
@@ -2003,11 +2003,10 @@ console.log(JSON.stringify({
 }));
 """)
     t = out["todos"]
-    assert t["NUEVO"] == {"texto": "Pendiente", "sub": "sin clasificar"}
-    assert t["OFERTA"] == {"texto": "Pendiente", "sub": "por analizar"}
-    assert t["ANALIZANDO"] == {"texto": "Pendiente", "sub": "analizando"}
+    assert t["NUEVO"] == t["OFERTA"] == {"texto": "Sin clasificar", "sub": ""}
+    assert t["ANALIZANDO"] == {"texto": "Preseleccionada", "sub": "analizando"}
     assert {k: t[k]["texto"] for k in ("ANALIZADA", "GENERANDO", "LISTO", "ENVIANDO", "ENVIADO", "DESCARTADO", "ERROR", "REVISAR")} == {
-        "ANALIZADA": "Analizada", "GENERANDO": "En cola", "LISTO": "Lista para enviar", "ENVIANDO": "Enviando",
+        "ANALIZADA": "Bajo el umbral", "GENERANDO": "En cola", "LISTO": "Lista para enviar", "ENVIANDO": "Enviando",
         "ENVIADO": "Enviada", "DESCARTADO": "Descartada", "ERROR": "Error", "REVISAR": "A revisar",
     }
     assert out["manual"]["texto"] == "Postulada"
@@ -2021,7 +2020,7 @@ def test_chip_pendientes_cubre_los_tres_estados():
 const ok = (s) => U.coincideFiltro({estado: s}, 'PENDIENTES');
 console.log(JSON.stringify(['NUEVO', 'OFERTA', 'ANALIZANDO', 'ANALIZADA'].map(ok)));
 """)
-    assert out == [True, True, True, False]
+    assert out == [True, True, False, False]
 
 
 @requiere_node
@@ -2053,11 +2052,11 @@ def test_index_filtro_de_canal_y_sin_contadores(soup):
 def test_index_chips_de_estado_con_etiquetas_nuevas(soup):
     chips = soup.find(id="radarFiltros").find_all("button")
     assert [b.get("data-estado") for b in chips] == [
-        "RELEVANTES", "PENDIENTES", "ANALIZADA", "LISTO", "GENERANDO", "ENVIADO", "DESCARTADO", "ERROR", "TODOS",
+        "RELEVANTES", "PENDIENTES", "PRESELECCION", "ANALIZADA", "LISTO", "GENERANDO", "ENVIADO", "DESCARTADO", "ERROR", "TODOS",
         "IGNORADA",  # temporal
     ]
     textos = [b.get_text(" ", strip=True).rsplit(" ", 1)[0] for b in chips]
-    assert textos == ["Relevantes", "Por analizar", "Analizadas", "Listas", "Generando", "Enviadas", "Descartadas", "Con error", "Todas", "Ignoradas"]
+    assert textos == ["Relevantes", "Sin clasificar", "Preseleccionadas", "Bajo el umbral", "Listas", "Generando", "Enviadas", "Descartadas", "Con error", "Todas", "Ignoradas"]
 
 
 def test_boton_ya_me_postule(soup):
@@ -2613,3 +2612,14 @@ console.log(JSON.stringify({
     assert out["pausada"]["filas"][1]["tono"] == "pausa"
     assert [f["cuenta"] for f in out["una"]["filas"]] == ["principal"]
     assert out["ninguna"] == {"oculto": True, "filas": []}
+
+
+@requiere_node
+def test_util_sin_clasificar_preseleccionadas_y_bajo_el_umbral():
+    out = _node("""
+const posts = [{estado: 'NUEVO'}, {estado: 'OFERTA'}, {estado: 'OFERTA', veredicto: 'quizas'}, {estado: 'ANALIZANDO'},
+  {estado: 'ANALIZADA', solo_veredicto: true, veredicto: 'si'}, {estado: 'ANALIZADA', veredicto: 'si'}];
+const por = (f) => posts.map((p, i) => U.coincideFiltro(p, f) ? i : -1).filter((i) => i >= 0);
+console.log(JSON.stringify({ sin: por('PENDIENTES'), pre: por('PRESELECCION'), bajo: por('ANALIZADA') }));
+""")
+    assert out == {"sin": [0, 1], "pre": [2, 3, 4], "bajo": [5]}

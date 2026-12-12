@@ -98,7 +98,7 @@ console.log(JSON.stringify({html: card.innerHTML,
 def test_filtro_no_apto():
     soup = BeautifulSoup(Path("static/index.html").read_text(encoding="utf-8"), "html.parser")
     # invariante: base medida, 10 estados existentes sin un estado SQL nuevo.
-    assert len(soup.find(id="radarFiltros").find_all("button")) == 10
+    assert len(soup.find(id="radarFiltros").find_all("button")) == 11
     if os.getenv("INVARIANT_CHECK") == "1":
         return
     control = soup.find(id="radarFiltroNoApto")

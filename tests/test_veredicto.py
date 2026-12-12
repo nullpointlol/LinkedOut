@@ -75,3 +75,27 @@ def test_los_roles_abiertos_se_validan_como_lista():
     from core.candidato_datos import validar_roles
     assert validar_roles({"roles_objetivo": [], "roles_abiertos": ["recepcionista"], "funciones_excluidas": ["cobranzas"]}) == []
     assert validar_roles({"roles_abiertos": "recepcionista"})
+
+
+def test_un_json_con_una_comilla_suelta_se_lee_igual():
+    from core.bridge import extract_json_payload
+    texto = '{"r":[{"id":1,"v":"no","bloqueo":null,"motivo":"a"},{"id":2","v":"si","bloqueo":null,"motivo":"b"},]}'
+    assert [f["id"] for f in extract_json_payload(texto)["r"]] == [1, 2]
+
+
+def test_las_ofertas_legibles_se_rescatan_de_una_respuesta_rota():
+    from core.veredicto import _filas_sueltas
+    texto = '{"r":[{"id":1,"v":"quizas","bloqueo":null,"motivo":"x"}, {"id":2 "v":"si" "motivo":"y"} ??'
+    assert [(f["id"], f["v"]) for f in _filas_sueltas(texto)] == [("1", "quizas"), ("2", "si")]
+
+
+@pytest.mark.asyncio
+async def test_lee_el_formato_compacto_de_filas():
+    from core.veredicto import veredicto_lote
+
+    class _Puente:
+        async def run_prompt(self, *a, **kw):
+            return {"r": [[1, "sí", None, "encaja"], [2, "no", "UBICACION", "Córdoba presencial"]]}
+
+    r = await veredicto_lote([{"id": 1, "texto": "a"}, {"id": 2, "texto": "b"}], "exp", bridge=_Puente())
+    assert (r[1]["v"], r[2]["v"], r[2]["bloqueo"]) == ("si", "no", "UBICACION")

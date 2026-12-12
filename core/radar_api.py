@@ -580,6 +580,7 @@ def _analisis_lista(analisis: Dict[str, Any]) -> Dict[str, Any]:
             if isinstance(r, dict)
         ],
         "oferta_cerrada": bool(analisis.get("oferta_cerrada")),
+        "solo_veredicto": bool(analisis.get("solo_veredicto")),
     }
 
 
@@ -636,6 +637,7 @@ def _resumen(post: Dict[str, Any], cola: Optional[Dict[str, Any]] = None,
         "motivo": triage.get("motivo") or "",
         "alcance": triage.get("alcance") or "",
         "pais": triage.get("pais") or "",
+        "veredicto": triage.get("veredicto") or "",
         "fuente": post.get("fuente") or "busqueda",
         "canal": post.get("canal") or "",
         "destino_canal": post.get("destino_canal") or "",

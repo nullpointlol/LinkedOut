@@ -623,8 +623,9 @@
           </div>
           <div id="radarFiltros" class="menu-estados" role="group" aria-label="Estado de las ofertas" hidden>
             <button type="button" data-estado="RELEVANTES" title="Ofertas (analizadas o por analizar), sin las descartadas" aria-pressed="false">Relevantes <span class="n" data-count>0</span></button>
-            <button type="button" data-estado="PENDIENTES" title="Ofertas que todavía no se analizaron (sin clasificar, por analizar o analizando)" aria-pressed="false">Por analizar <span class="n" data-count>0</span></button>
-            <button type="button" data-estado="ANALIZADA" aria-pressed="false">Analizadas <span class="n" data-count>0</span></button>
+            <button type="button" data-estado="PENDIENTES" title="Todavía sin primer filtro: no se sabe si es oferta ni si encaja" aria-pressed="false">Sin clasificar <span class="n" data-count>0</span></button>
+            <button type="button" data-estado="PRESELECCION" title="Pasaron el primer filtro (sí o quizás) y esperan el análisis completo" aria-pressed="false">Preseleccionadas <span class="n" data-count>0</span></button>
+            <button type="button" data-estado="ANALIZADA" title="Analizadas completas con afinidad menor al umbral" aria-pressed="false">Bajo el umbral <span class="n" data-count>0</span></button>
             <button type="button" data-estado="LISTO" aria-pressed="true">Listas <span class="n" data-count>0</span></button>
             <button type="button" data-estado="GENERANDO" aria-pressed="false">Generando <span class="n" data-count>0</span></button>
             <button type="button" data-estado="ENVIADO" aria-pressed="false">Enviadas <span class="n" data-count>0</span></button>

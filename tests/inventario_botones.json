@@ -338,12 +338,17 @@
     {
       "clave": "[data-estado=\"PENDIENTES\"]",
       "vista": "radar",
-      "texto": "Por analizar 0"
+      "texto": "Sin clasificar 0"
+    },
+    {
+      "clave": "[data-estado=\"PRESELECCION\"]",
+      "vista": "radar",
+      "texto": "Preseleccionadas 0"
     },
     {
       "clave": "[data-estado=\"ANALIZADA\"]",
       "vista": "radar",
-      "texto": "Analizadas 0"
+      "texto": "Bajo el umbral 0"
     },
     {
       "clave": "[data-estado=\"LISTO\"]",

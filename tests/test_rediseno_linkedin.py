@@ -80,7 +80,7 @@ console.log(JSON.stringify(['CORRIENDO', 'PAUSA', 'ESPERANDO_LOGIN', 'ERROR', 'D
 
 # ---------------------------------------------------------------- E2b: filtros
 
-ESTADOS = ["RELEVANTES", "PENDIENTES", "ANALIZADA", "LISTO", "GENERANDO", "ENVIADO", "DESCARTADO", "ERROR", "TODOS",
+ESTADOS = ["RELEVANTES", "PENDIENTES", "PRESELECCION", "ANALIZADA", "LISTO", "GENERANDO", "ENVIADO", "DESCARTADO", "ERROR", "TODOS",
            "IGNORADA"]
 
 

@@ -667,6 +667,17 @@ def extract_json_payload(raw_text: str) -> Dict[str, Any]:
         except json.JSONDecodeError:
             pass
 
+    # Errores de formato que el modelo comete a veces: comilla suelta tras un número, coma final
+    if json_obj_match:
+        reparado = re.sub(r'([:\[,]\s*-?\d+(?:\.\d+)?)"(?=\s*[,}\]])', r"\1", json_obj_match.group(1))
+        reparado = re.sub(r",\s*([}\]])", r"\1", reparado)
+        try:
+            parsed = json.loads(reparado)
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError:
+            pass
+
     # Fallback si no es un JSON puro
     return {"raw": text}
 
