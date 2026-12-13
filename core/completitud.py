@@ -32,7 +32,7 @@ _RE_PLACEHOLDER = re.compile(
     r"|(?<![\w])X{2,}(?![\w])|\b\d{2}XX\b"                             # XX / 20XX
     r"|_{3,}"                                                          # ____
     r"|<\s*(?:nombre|empresa|puesto|cargo|fecha|monto|salario|pretensi[oó]n|name|company|role|date)[^<>\n]{0,40}>"
-    r"|\b(?:TBD|TODO)\b"
+    r"|(?-i:\b(?:TBD|TODO)\b)"                                        # solo en mayúsculas: «todo» es una palabra
     r"|\((?:a\s+)?(?:completar|insertar|rellenar|to be (?:filled|completed))[^)\n]{0,60}\)",
     re.IGNORECASE,
 )

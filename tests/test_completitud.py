@@ -232,3 +232,9 @@ async def test_corregir_puesto_does_not_call_the_model_for_a_good_role():
     from core.completitud import corregir_puesto
     bridge = _Bridge({})
     assert await corregir_puesto(CV, bridge=bridge) == (CV, None) and bridge.llamadas == []
+
+
+def test_todo_en_minusculas_es_una_palabra():
+    from core.completitud import placeholders
+    assert placeholders("Soporte de todo el parque informático") == []
+    assert placeholders("Logros: TODO") == ["TODO"]
