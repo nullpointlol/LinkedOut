@@ -16,7 +16,7 @@ import signal
 import threading
 import weakref
 from contextvars import ContextVar
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, Any, Optional, Union, List, Tuple
 
@@ -345,6 +345,7 @@ INTERVALO_CUOTA_S = 15 * 60       # cada cuánto se reintenta (una sola llamada)
 INTERVALO_SIN_SERVICIO_S = 2 * 60  # cada cuánto se reintenta mientras el servicio está cortado
 INTERVALO_RENOVACION_S = 60  # primera falla de sesión: el CLI suele terminar de renovar el token en segundos
 INTERVALO_SIN_SESION_S = float("inf")  # segunda seguida: la sesión venció; solo «Reintentar ahora»
+MARGEN_RENOVACION_S = 30.0  # tras la hora de renovación que informa AGY
 SONDEO_ESPERA_S = 5.0             # las demás llamadas miran cada tanto si ya volvió
 MAX_ERROR_LOG_CHARS = 1000
 _RE_SUFIJO_ESFUERZO = re.compile(r"-(?:low|medium|high|xhigh)$", re.IGNORECASE)
@@ -355,12 +356,33 @@ _RE_RENUEVA = re.compile(r"resets? in\s+(?:(\d+)\s*d)?\s*(?:(\d+)\s*h)?\s*(?:(\d
 PROMPT_SONDEO = 'Respondé exactamente este JSON: {"ok": true}'
 
 
-def segundos_hasta_renovar(mensaje: str) -> Optional[float]:
+# "resets 10:30pm (America/Argentina/Buenos_Aires)": la hora del día en esa zona
+_RE_RENUEVA_HORA = re.compile(r"resets?\s+(\d{1,2})(?::(\d{2}))?\s*([ap]m)\s*\(([\w/+-]+)\)", re.IGNORECASE)
+
+
+def segundos_hasta_renovar(mensaje: str, ahora: Optional[datetime] = None) -> Optional[float]:
     m = _RE_RENUEVA.search(mensaje or "")
     if not m or not any(m.groups()):
-        return None
+        return _segundos_hasta_hora(mensaje, ahora)
     d, h, mi, s = (int(x or 0) for x in m.groups())
     return float(((d * 24 + h) * 60 + mi) * 60 + s)
+
+
+def _segundos_hasta_hora(mensaje: str, ahora: Optional[datetime]) -> Optional[float]:
+    m = _RE_RENUEVA_HORA.search(mensaje or "")
+    if not m:
+        return None
+    try:
+        from zoneinfo import ZoneInfo
+        zona = ZoneInfo(m.group(4))
+    except Exception:
+        return None
+    hora = int(m.group(1)) % 12 + (12 if m.group(3).lower() == "pm" else 0)
+    local = (ahora or datetime.now(timezone.utc)).astimezone(zona)
+    renueva = local.replace(hour=hora, minute=int(m.group(2) or 0), second=0, microsecond=0)
+    if renueva <= local:
+        renueva += timedelta(days=1)
+    return (renueva - local).total_seconds()
 
 
 class CuotaAgotada(RuntimeError):
@@ -408,6 +430,8 @@ class _EstadoCuota:
         segundos = segundos_hasta_renovar(mensaje)
         if segundos is not None:
             self.renueva_en = ahora + segundos
+            # Si se renueva antes del próximo intento, se reintenta apenas se renueva
+            self.reanuda_en = min(self.reanuda_en, self.renueva_en + MARGEN_RENOVACION_S)
         if soltar_turno:
             self._probando = False
 

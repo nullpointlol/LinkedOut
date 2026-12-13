@@ -281,3 +281,13 @@ def test_sin_sesion_guarda_el_log_del_cli(monkeypatch, tmp_path):
     monkeypatch.setattr(core.paths, "DATA_DIR", datos)
     modulo_bridge._guardar_log_cli_agy()
     assert (datos / "agy_sesion.log").read_text(encoding="utf-8") == "Print mode: not authenticated"
+
+
+def test_renovacion_a_una_hora_del_dia():
+    from datetime import datetime, timezone
+    from core.bridge import segundos_hasta_renovar
+    msg = "You've hit your 5-hour limit · resets 10:30pm (America/Argentina/Buenos_Aires)"
+    ahora = datetime(2026, 12, 13, 1, 12, tzinfo=timezone.utc)  # 22:12 en Buenos Aires
+    assert segundos_hasta_renovar(msg, ahora) == 18 * 60
+    assert segundos_hasta_renovar(msg, datetime(2026, 12, 13, 1, 40, tzinfo=timezone.utc)) == (24 * 60 - 10) * 60
+    assert segundos_hasta_renovar("resets 10:30pm (Zona/Inexistente)", ahora) is None
