@@ -271,7 +271,7 @@ def test_marcar_true_sella_y_false_limpia(entorno):
 
 def test_me_descarta_en_brecha_comun_ignora_sin_volverla_fuerte(entorno):
     client, _ = entorno
-    req = requisito("Kotlin", tipo="REQUISITO_DESEABLE")
+    req = requisito("Kotlin", tipo="RESPONSABILIDAD")
     pid = post(req)
     assert marcar(client, pid, "Kotlin", True).status_code == 200
     saved = radar_store.get_post(pid)

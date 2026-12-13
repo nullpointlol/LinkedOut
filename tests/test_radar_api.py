@@ -161,10 +161,10 @@ def test_list_and_detail_posts(client):
     resumen = posts[0]
     assert resumen["puesto"] == "Analista Funcional"
     assert resumen["empresa"] == "Acme"
-    assert resumen["match_score"] is None and resumen["analizado"] is False
+    assert "match_score" not in resumen and resumen["analizado"] is False
     radar_store.update_post(listo, analisis={"puesto": "Analista Sr", "empresa": "Acme SA", "match_score": 71.5})
     resumen = client.get("/api/radar/posts", params={"estado": "LISTO"}).json()[0]
-    assert (resumen["puesto"], resumen["empresa"], resumen["match_score"]) == ("Analista Sr", "Acme SA", 71.5)
+    assert (resumen["puesto"], resumen["empresa"]) == ("Analista Sr", "Acme SA")
     assert resumen["requisitos_estado"] == []
     radar_store.update_post(listo, analisis={"match_score": 71.5, "requisitos": [
         {"nombre": "SQL", "estado": "MATCH_DIRECTO", "aprendido": True, "justificacion": "texto largo"},
@@ -709,7 +709,7 @@ async def test_radar_pipeline_reuses_the_radar_analysis_and_skips_the_strategist
     pid = await server._radar_pipeline(radar_store.get_post(post["id"]))
     p = database.get_postulacion(pid)
     assert llamadas == [("recalc", pid)]
-    assert (p["titulo"], p["empresa"], p["match_score"]) == ("Data Analyst", "TRANSENER", 65.0)
+    assert (p["titulo"], p["empresa"]) == ("Data Analyst", "TRANSENER")
     assert p["requisitos"] == reqs and p["origen"] == "linkedin"
 
 
@@ -1485,7 +1485,7 @@ def test_click_cycles_requirement_recomputes_score_and_learns(client, radar, apr
     assert aprendizajes_mod.obtener_aprendizajes()["docker"]["estado"] == "TRANSFERIBLE"
     client.post(f"/api/radar/posts/{pid}/requisito", json={"nombre": "Docker"})
     analisis = radar_store.get_post(pid)["analisis"]
-    assert analisis["requisitos"][0]["estado"] == "MATCH_DIRECTO" and analisis["match_score"] > 40
+    assert analisis["requisitos"][0]["estado"] == "MATCH_DIRECTO" and "match_score" not in analisis
     radar.generar_automaticos.assert_awaited_with([pid])
     # Tercer clic: vuelve a brecha y se conserva
     client.post(f"/api/radar/posts/{pid}/requisito", json={"nombre": "Docker"})

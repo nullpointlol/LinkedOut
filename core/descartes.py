@@ -123,6 +123,26 @@ def ingles_conversacional(texto: str) -> bool:
                 and not _NO_EXIGIDO.search(normalizado))
 
 
+
+
+def es_deseable(req: dict) -> bool:
+    """La oferta lo presenta como deseable, por su tipo o por cómo lo cita («suma puntos», «ideal», «un plus»)."""
+    if not isinstance(req, dict) or req.get("implicito"):
+        return False
+    cita = req.get("texto") if isinstance(req.get("texto"), str) else ""
+    return req.get("tipo") == "REQUISITO_DESEABLE" or bool(cita and _DESEABLE.search(_normalizar(cita)))
+
+
+def marcar_deseables(requisitos) -> int:
+    """Pone tipo REQUISITO_DESEABLE a lo que la oferta cita como deseable; devuelve cuántos cambió."""
+    cambiados = 0
+    for req in requisitos if isinstance(requisitos, list) else []:
+        if es_deseable(req) and req.get("tipo") != "REQUISITO_DESEABLE":
+            req["tipo"] = "REQUISITO_DESEABLE"
+            cambiados += 1
+    return cambiados
+
+
 _VIAJES = re.compile(r"\b(?:viaj(?:ar|es?|ando)|trasladarse al interior)\b")
 _REUBICACION = re.compile(r"\b(?:reubic\w*|mud(?:arse|anza)|radicarse)\b")
 MAX_LOCALIDADES = 200
@@ -301,7 +321,8 @@ def motivos_descarte(analisis: dict, restricciones: dict) -> list[dict]:
     if not isinstance(requisitos, list):
         return []
     for req in requisitos:
-        if not isinstance(req, dict):
+        # Un deseable es informativo: jamás descarta la oferta
+        if not isinstance(req, dict) or req.get("tipo") == "REQUISITO_DESEABLE":
             continue
         if req.get("eliminatorio_usuario") is not False and isinstance(req.get("nombre"), str):
             # Diga lo que diga el modelo (la marcó MATCH_DIRECTO o TRANSFERIBLE en las ofertas 2042 y 11144)

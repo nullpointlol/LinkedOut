@@ -188,18 +188,18 @@ def test_propagar_y_sincronizar(entorno):
     assert req_b["estado"] == "MATCH_DIRECTO"
     assert req_b["approved"] is True
     assert req_b["aprendido"] is True
-    assert post_b_actual["analisis"]["match_score"] > 40.0
+    assert "match_score" not in post_b_actual["analisis"]
     assert post_b_actual["aprobado_at"] is None
     # Postulación vinculada sincronizada
     postulacion_b = database.get_postulacion(linked_b)
     assert postulacion_b["requisitos"][0]["estado"] == "MATCH_DIRECTO"
     assert postulacion_b["requisitos"][0]["approved"] is True
-    assert postulacion_b["match_score"] == post_b_actual["analisis"]["match_score"]
+    assert "match_score" not in postulacion_b["analisis"]
 
     # Verificar Post C en LISTO
     post_c_actual = radar_store.get_post(pid_c)
     assert post_c_actual["analisis"]["requisitos"][0]["estado"] == "MATCH_DIRECTO"
-    assert post_c_actual["analisis"]["match_score"] > 40.0
+    assert "match_score" not in post_c_actual["analisis"]
     assert post_c_actual["aprobado_at"] is None
     postulacion_c = database.get_postulacion(linked_c)
     assert postulacion_c["requisitos"][0]["estado"] == "MATCH_DIRECTO"

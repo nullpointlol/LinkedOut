@@ -139,7 +139,7 @@ console.log(JSON.stringify({
 const reqs = [
   // 1. BRECHA_REAL + REQUISITO_EXCLUYENTE (no marcado) -> VISIBLE (pressed=false)
   {nombre: 'Req1_BrechaExcl', estado: 'BRECHA_REAL', tipo: 'REQUISITO_EXCLUYENTE'},
-  // 2. BRECHA_REAL + REQUISITO_DESEABLE (no marcado) -> VISIBLE: toda brecha se puede marcar
+  // 2. BRECHA_REAL + REQUISITO_DESEABLE (no marcado) -> NO VISIBLE: un deseable es informativo
   {nombre: 'Req2_BrechaDeseable', estado: 'BRECHA_REAL', tipo: 'REQUISITO_DESEABLE'},
   // 3. TRANSFERIBLE + REQUISITO_EXCLUYENTE (no marcado) -> NO VISIBLE
   {nombre: 'Req3_TransfExcl', estado: 'TRANSFERIBLE', tipo: 'REQUISITO_EXCLUYENTE'},
@@ -200,7 +200,7 @@ console.log(JSON.stringify({matrix, closedControls}));
     assert b1["hasMark"] is False
 
     # 2 y 11: toda brecha no logística tiene «Me descarta»; 10 (logística) no
-    assert [b["text"] for b in m["Req2_BrechaDeseable"]] == ["Me descarta"]
+    assert m["Req2_BrechaDeseable"] == []
     assert [b["pressed"] for b in m["Req11_BrechaComun"]] == ["false"]
     assert len(m["Req10_Logistica"]) == 0
     # 3, 4, 5: no visibles

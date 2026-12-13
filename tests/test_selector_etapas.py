@@ -135,10 +135,10 @@ def test_filtros_del_editor_tienen_cv_y_orden(navegador, portal):  # noqa: F811
             assert panel.locator(f"#{id_}").is_visible(), id_
         page.click("#chipFiltroSinCV")
         assert page.locator("#filtrosEditorCuenta").inner_text().strip() == "1"
-        page.select_option("#selectOrdenOfertas", "fecha_desc")
+        page.select_option("#selectOrdenOfertas", "fecha_asc")
         assert page.locator("#filtrosEditorCuenta").inner_text().strip() == "2"
         page.click("#chipFiltroTodas")
-        page.select_option("#selectOrdenOfertas", "match_desc")
+        page.select_option("#selectOrdenOfertas", "fecha_desc")
         assert not page.locator("#filtrosEditorCuenta").is_visible()
         page.click("#btnEtapaEditor")
         assert not panel.is_visible()

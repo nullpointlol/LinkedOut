@@ -283,7 +283,7 @@ def test_cycle_state_guarda_analisis_puntaje_y_aprendizaje(entorno):
     assert f["analisis"]["brechas"] == [] and f["analisis"]["transferibles"] == ["Jira"]
     assert [(q["nombre"], q["estado"], q["approved"]) for q in f["requisitos"]] == [
         ("SQL", "MATCH_DIRECTO", True), ("Jira", "TRANSFERIBLE", True)]
-    assert f["match_score"] == r.json()["match_score"] != 10.0
+    assert "match_score" not in r.json() and "match_score" not in f["analisis"]
     assert aprendizajes.obtener_aprendizajes()["jira"]["estado"] == "TRANSFERIBLE"
 
 
@@ -321,7 +321,7 @@ def test_toggle_tag_invierte_approved_y_recalcula_en_la_base(entorno):
     assert r.status_code == 200, r.text
     f = fila(pid)
     assert [q["approved"] for q in f["requisitos"]] == [True, False]
-    assert f["match_score"] == r.json()["match_score"] == f["analisis"]["match_score"]
+    assert "match_score" not in f["analisis"]
     assert f["analisis"]["requisitos"] == f["requisitos"]
 
 

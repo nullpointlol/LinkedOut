@@ -252,8 +252,7 @@ async def test_estratega_inyecta_restricciones_y_confirma(monkeypatch):
     result = await agent.analyze_offer(texto)
     # invariante: base actual devuelve análisis sin transición a DESCARTADO.
     assert result["estado"] == "ANALIZADA"
-    # invariante: score de afinidad sigue calculado, sin techo de descarte.
-    assert result["match_score"] == 0.0
+    assert "match_score" not in result
     if os.getenv("INVARIANT_CHECK") == "1":
         return
     assert result["no_apto"]["motivos"] == [{"requisito": texto, "categoria": "VIAJES", "texto": texto}]

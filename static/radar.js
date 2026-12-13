@@ -1443,7 +1443,7 @@
     return errores.length;
   }
 
-  /** Una candidata de las colas: canal, grupo de rol, antigüedad y afinidad. */
+  /** Una candidata de las colas: canal, grupo de rol y antigüedad. */
   function detalleCola(item) {
     const partes = [item.canal === 'email' ? 'Mail' : item.canal === 'link' ? 'Link' : 'Otro canal'];
     if (item.forzada) partes.push('Pedida a mano');
@@ -1454,7 +1454,6 @@
       const horas = Math.round((item.edad_dias - dias) * 24);
       partes.push(dias < 1 ? `Hace ${horas} h` : `Hace ${dias} d` + (horas ? ` ${horas} h` : ''));
     }
-    if (typeof item.score === 'number' && item.score > 0) partes.push(`Afinidad ${Math.round(item.score)}`);
     return partes.join(' · ');
   }
 
@@ -2258,13 +2257,19 @@
     return $(p && p.fuente === 'feed' ? 'radarListaFeed' : 'radarLista');
   }
 
+  /** Los deseables son informativos: se muestran aparte y no entran en el conteo (mismo criterio que el servidor). */
+  function esDeseable(r) {
+    return r.tipo === 'REQUISITO_DESEABLE';
+  }
+
   /** Cuenta los requisitos por estado: lo que cumplís por tu experiencia, lo transferible, las brechas y lo
    *  que quedó cubierto porque lo marcaste como aprendido. Sin requisitos (o ausentes) devuelve todo en cero. */
   function desgloseAfinidad(requisitos) {
     const d = { cumple: 0, transferible: 0, brecha: 0, aprendido: 0, total: 0 };
     (Array.isArray(requisitos) ? requisitos : []).forEach((r) => {
       if (!r || typeof r !== 'object') return;
-      if (r.logistico) return;
+      // Logística y deseables no entran en el conteo
+      if (r.logistico || esDeseable(r)) return;
       d.total += 1;
       if (r.estado === 'BRECHA_REAL') d.brecha += 1;
       else if (r.aprendido) d.aprendido += 1;
@@ -2284,7 +2289,7 @@
     if (d.transferible) partes.push(plural(d.transferible, 'transferible', 'transferibles'));
     if (d.aprendido) partes.push(plural(d.aprendido, 'aprendido', 'aprendidos'));
     partes.push(`${d.brecha} ${d.brecha === 1 ? 'falta' : 'faltan'}`);
-    let titulo = `Afinidad calculada sobre ${plural(d.total, 'requisito', 'requisitos')}: ${d.cumple} los cumplís por tu experiencia, ` +
+    let titulo = `${plural(d.total, 'requisito', 'requisitos')}: ${d.cumple} los cumplís por tu experiencia, ` +
       `${d.aprendido} porque los marcaste como aprendidos`;
     if (d.transferible) titulo += `, ${d.transferible} por experiencia parecida`;
     if (d.brecha) titulo += `, ${d.brecha} todavía sin cubrir`;
@@ -2827,6 +2832,11 @@
         '<span class="det-meta">tocá el estado para cambiarlo</span></div>' +
         (afinidad ? htmlAfinidad(afinidad) : '') +
         '<ul data-requisitos class="reqs-det"></ul>');
+      if (reqs.some(esDeseable)) {
+        partes.push('<div class="det-req-cab"><h4 class="sub-det">Deseables</h4>' +
+          '<span class="det-meta">informativos</span></div>' +
+          '<ul data-deseables class="reqs-det"></ul>');
+      }
     }
     const links = Array.isArray(a.links_leidos) ? a.links_leidos.filter(Boolean) : [];
     if (links.length) {
@@ -2845,7 +2855,8 @@
   function renderRequisitos(cont, p) {
     const reqs = requisitosPost(p);
     if (!Array.isArray(reqs) || !reqs.length) return;
-    const destino = cont.querySelector('[data-requisitos]') || cont;
+    const destinoReqs = cont.querySelector('[data-requisitos]') || cont;
+    const destinoDeseables = cont.querySelector('[data-deseables]') || destinoReqs;
     const motivos = motivosNoApto(p);
     const cerrado = ['ENVIADO', 'DESCARTADO'].includes(p.estado) || (p.estado === 'IGNORADA' && !motivos.length);
     reqs.filter((r) => r && typeof r === 'object').forEach((r) => {
@@ -2893,8 +2904,8 @@
 
       const confirmado = motivos.some((m) => m.requisito === r.nombre);
       const marcado = r.eliminatorio_usuario === true || (r.eliminatorio_usuario !== false && confirmado);
-      // «Me descarta» en toda brecha no logística: manda la oferta a Ignoradas y aprende, sin cambiar su decisión
-      const visibleDescarte = !cerrado && (marcado || (r.estado === 'BRECHA_REAL' && !r.logistico));
+      // «Me descarta» en toda brecha no logística (un deseable es informativo: nunca descarta): manda la oferta a Ignoradas y aprende, sin cambiar su decisión
+      const visibleDescarte = !cerrado && (marcado || (r.estado === 'BRECHA_REAL' && !r.logistico && !esDeseable(r)));
       if (visibleDescarte) {
         // Marcado o no lo dice aria-pressed (radar.css lo pinta con el tono de error)
         const control = elemento('button', 'req-descarta', 'Me descarta');
@@ -2912,7 +2923,7 @@
         }));
         fila.appendChild(control);
       }
-      destino.appendChild(fila);
+      (esDeseable(r) ? destinoDeseables : destinoReqs).appendChild(fila);
     });
   }
 
@@ -2965,9 +2976,6 @@
     const perfil = urlSegura(p.url);
     const emails = (p.emails || []).map((e) =>
       `<span class="chip mono">${escapeHtml(e)}</span>`).join(' ');
-    const matchPipeline = p.postulacion && p.postulacion.match_score !== undefined && p.postulacion.match_score !== null
-      ? `<span class="chip num" title="Afinidad del CV">CV ${escapeHtml(Math.round(Number(p.postulacion.match_score)))}%</span>`
-      : '';
 
     // CV general («simple» en los datos): la IA de la selección decidió que el puesto no pide conocimientos
     // técnicos o no tiene que ver con el perfil; dice por qué
@@ -2988,7 +2996,7 @@
         <div class="oferta-estados">${badgeEstado(p)}${subEstado(p)}</div>
       </div>`);
 
-    const chips = [matchPipeline, chipSimple].filter(Boolean).join(' ');
+    const chips = [chipSimple].filter(Boolean).join(' ');
     const puestoEmpresa = [p.puesto, p.empresa].filter(Boolean).join(' · ');
     if (chips || puestoEmpresa) {
       partes.push(`<div data-score-detalle class="det-score">${chips}<span class="det-puesto">${escapeHtml(puestoEmpresa)}</span></div>`);

@@ -66,8 +66,6 @@ main.editor .select { width: auto; }
 .editor-seg-chico button { height: 28px; font-size: var(--fs-12); }
 .editor-texto-oferta { max-height: 14rem; overflow-y: auto; font-size: var(--fs-13); line-height: var(--lh-normal); color: var(--text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
 .editor-texto-oferta.expandido { max-height: none; }
-.editor-barra-afinidad { height: 6px; border-radius: var(--radius-pill); background: var(--bg-hover); overflow: hidden; }
-.editor-barra-afinidad > div { height: 100%; border-radius: inherit; background: var(--accent); transition: width var(--dur-base) var(--ease); }
 .editor-separado { padding-top: var(--sp-3); border-top: 1px solid var(--border-subtle); }
 .editor-ok { color: var(--success); }
 .editor-atencion { color: var(--warning); }
@@ -106,7 +104,6 @@ main.editor .select { width: auto; }
 /* «hidden» oculta también lo que tiene .chip o .btn (su display le ganaría a .hidden de marco.css) */
 main.editor .hidden { display: none; }
 .editor-cabecera > .row { flex-wrap: wrap; }
-#wrapperScoreMatch { flex-shrink: 0; }
 
 /* ---------- Contenido que dibuja app.js (E4a2) ---------- */
 /* Tarjeta de una postulación: se elige con clic, Enter o espacio; la elegida lleva aria-current */

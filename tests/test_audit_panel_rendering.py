@@ -141,7 +141,6 @@ def test_render_oferta_does_not_crash_on_undefined_score_and_renders_audit():
       console.log(JSON.stringify({{
         success: true,
         auditVerdict: elements['auditVerdict']?.textContent,
-        auditAfinidadScore: elements['auditAfinidadScore']?.textContent,
         atsScoreValue: elements['atsScoreValue']?.textContent,
         aiScoreValue: elements['aiScoreValue']?.textContent,
         keywordCoveragePct: elements['keywordCoveragePct']?.textContent
@@ -157,7 +156,6 @@ def test_render_oferta_does_not_crash_on_undefined_score_and_renders_audit():
     
     out = run_node_script(node_test_script)
     assert out["success"] is True, f"renderOferta crashed with error: {out.get('error')}"
-    assert out["auditAfinidadScore"] == "94%"
     assert out["atsScoreValue"] == "100%"
     assert out["aiScoreValue"] == "100%"
     assert out["keywordCoveragePct"] == "100%"

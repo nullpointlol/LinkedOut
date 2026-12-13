@@ -1,6 +1,5 @@
 """Pruebas unitarias para el modelo de scoring calibrado y realista (sin 100/100 artificial)."""
 import pytest
-from core.strategist import calculate_match_score
 from core.auditor import evaluate_ats_compliance, scan_anti_ai_writing, AuditorAgent
 
 SAMPLE_EXCELLENT_CV = """# SAM ORTEGA
@@ -55,16 +54,6 @@ Profesional con experiencia en sistemas y tareas de oficina.
 ## IDIOMAS
 • Español nativo
 """
-
-def test_match_score_reaches_100_when_all_match_direct():
-    # 100% de tags directos alcanza 100.0% honesto (sin cota artificial de 92%)
-    all_direct_tags = [
-        {"nombre": "Python", "estado": "MATCH_DIRECTO", "approved": True},
-        {"nombre": "SQL", "estado": "MATCH_DIRECTO", "approved": True},
-        {"nombre": "APIs", "estado": "MATCH_DIRECTO", "approved": True},
-    ]
-    score = calculate_match_score(all_direct_tags)
-    assert score == 100.0
 
 def test_ats_compliance_dimensions_and_no_100():
     keywords = ["Python", "SQL", "APIs", "Jenkins", "Codacy"]

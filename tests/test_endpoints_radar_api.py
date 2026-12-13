@@ -403,8 +403,8 @@ def test_posts_refleja_la_fila_sembrada_y_no_toca_la_base(client):
     _sembrar_post("DESCARTADO")
     antes = _foto()
     posts = client.get("/api/radar/posts", params={"estado": "LISTO"}).json()
-    assert [(p["id"], p["puesto"], p["match_score"], p["empresa"]) for p in posts] == [
-        (listo, "Analista Sr", 77.5, "Acme")]
+    assert [(p["id"], p["puesto"], p["empresa"]) for p in posts] == [(listo, "Analista Sr", "Acme")]
+    assert "match_score" not in posts[0]
     assert _foto() == antes
 
 

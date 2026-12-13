@@ -80,7 +80,7 @@ from core.database import create_postulacion, update_postulacion
 CV = json.loads(sys.argv[2])
 
 def analisis(puesto, empresa, score, requisitos, dolores):
-    return {"es_oferta": True, "empresa": empresa, "puesto": puesto, "match_score": score,
+    return {"es_oferta": True, "empresa": empresa, "puesto": puesto,
             "dolores_empresa": dolores, "requisitos": requisitos}
 
 def req(nombre, tipo, estado, justificacion):
@@ -121,7 +121,7 @@ for i, (puesto, empresa, estado, score, mail, requisitos, dolores) in enumerate(
     if estado in ("LISTO", "ENVIADO"):
         post_id = create_postulacion(puesto, empresa, texto, status="READY", origen="linkedin",
                                      radar_post_ref=f"urn:li:activity:{8100 + i}")
-        update_postulacion(post_id, cv_markdown=CV, match_score=score, requisitos=json.dumps(requisitos))
+        update_postulacion(post_id, cv_markdown=CV, requisitos=json.dumps(requisitos))
         campos.update(postulacion_id=post_id, email_to=mail, email_subject=f"Postulación: {puesto}",
                       email_body=(f"Hola:\n\nVi que en {empresa} buscan {puesto} y me interesa. Hace cuatro años "
                                   "que construyo interfaces en React y TypeScript para una tienda online, con "
@@ -137,7 +137,7 @@ manual = create_postulacion("Frontend Developer React", "Logística Ejemplo",
                             "Requisitos:\n"
                             "- React y TypeScript\n- Pruebas automatizadas\n- Deseable: mapas en la web",
                             status="READY", origen="manual")
-update_postulacion(manual, cv_markdown=CV, match_score=82,
+update_postulacion(manual, cv_markdown=CV,
                    dolores_empresa=json.dumps(["Mostrar en vivo dónde está cada envío", "Que el panel ande en celulares"]),
                    requisitos=json.dumps([
                        req("React", "REQUISITO_EXCLUYENTE", "MATCH_DIRECTO", "4 años en Estudio Ejemplo"),

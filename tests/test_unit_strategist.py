@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from core import strategist
-from core.strategist import StrategistAgent, calculate_match_score_with_breakdown
+from core.strategist import StrategistAgent
 
 
 class _Expansor:
@@ -26,16 +26,6 @@ def _sin_aprendizajes(monkeypatch, tmp_path):
     """El Estratega lee aprendizajes del candidato: en estos tests, un archivo propio y vacío."""
     import core.aprendizajes as ap
     monkeypatch.setattr(ap, "APRENDIZAJES_FILE", tmp_path / "aprendizajes.json")
-
-
-def test_estado_desconocido_aprobado_suma_y_no_aprobado_es_brecha():
-    """Un requisito con estado no estándar suma si está aprobado; si no, es brecha (con «dura»)."""
-    score, desglose = calculate_match_score_with_breakdown([
-        {"nombre": "Python", "estado": "OTRO", "approved": True},
-        {"nombre": "Kubernetes", "estado": "PENDIENTE", "approved": False, "dura": "excluyente"},
-    ])
-    assert score == 50.0
-    assert desglose["brechas"] == [{"nombre": "Kubernetes", "puntos_deducidos": 50.0, "dura": "excluyente"}]
 
 
 def test_esfuerzo_pedido_se_impone_al_bridge():

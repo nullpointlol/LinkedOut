@@ -1,6 +1,6 @@
 import os
 import pytest
-from core.strategist import StrategistAgent, calculate_match_score
+from core.strategist import StrategistAgent
 from core.writer import WriterAgent
 from core.auditor import AuditorAgent
 from core.docx_generator import compile_markdown_to_docx
@@ -35,7 +35,6 @@ async def test_full_pipeline_end_to_end():
     assert "requisitos" in analisis
     assert len(analisis["requisitos"]) >= 3
     assert len(analisis.get("dolores_empresa", [])) >= 1
-    assert 0 <= analisis["match_score"] <= 100
 
     estados = {r["estado"] for r in analisis["requisitos"]}
     assert "MATCH_DIRECTO" in estados or "TRANSFERIBLE" in estados

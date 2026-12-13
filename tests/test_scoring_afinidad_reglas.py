@@ -9,117 +9,12 @@ import pytest
 
 from core.afinidad_reglas import aplicar_reglas, cargar_base_candidato, extraer_tokens_nucleo
 from core.cv_guardas import es_requisito_logistico
-from core.strategist import StrategistAgent, calculate_match_score_with_breakdown
+from core.strategist import StrategistAgent
 
 
 def _cargar_fixtures():
     ruta = Path(__file__).resolve().parent / "fixtures" / "fixtures-casos.json"
     return json.loads(ruta.read_text(encoding="utf-8"))
-
-
-def test_fixtures_criterios():
-    fixtures = _cargar_fixtures()
-    contexto = fixtures["_contexto"]
-    areas = contexto["areas"]
-    base_candidato = contexto["base_candidato_habilidades"]
-
-    # invariante: Ofertas buenas de control (desarrollo web: frontend, fullstack, React):
-    # ≤ 3 puntos de cambio y siguen ≥ 70 (base: match_score_actual en las fixtures).
-    # Bases medidas: 97,6; 98,5; 100; 100; 95,2 (cómo se midieron: _contexto.nota_bases del JSON).
-    controles = [
-        ("control_frontend_sr", 97.6),
-        ("control_desarrolladora_web", 98.5),
-        ("control_fullstack_node", 100.0),
-        ("control_react_ssr", 100.0),
-        ("control_frontend_sr_cordoba", 95.2),
-    ]
-
-    for clave, base_medida in controles:
-        caso = fixtures[clave]
-        reqs_procesados = aplicar_reglas(
-            caso["requisitos"],
-            caso["puesto"],
-            areas,
-            base_candidato,
-        )
-        score, _ = calculate_match_score_with_breakdown(reqs_procesados)
-        assert score >= 70.0, f"Control {clave} bajó de 70 (score={score})"
-        delta = abs(score - base_medida)
-        assert delta <= 3.01, f"Control {clave} tuvo cambio > 3 puntos (base={base_medida}, score={score}, delta={delta})"
-
-    if os.environ.get("INVARIANT_CHECK") == "1":
-        return
-
-    # Defectos / Criterios de aceptación 1-4
-    # 1. Brava (brava_salesforce_ba, hoy 75): nota ≤ 55.
-    brava = fixtures["brava_salesforce_ba"]
-    reqs_brava = aplicar_reglas(
-        brava["requisitos"],
-        brava["puesto"],
-        areas,
-        base_candidato,
-    )
-    score_brava, _ = calculate_match_score_with_breakdown(reqs_brava)
-    assert score_brava <= 55.0, f"Brava esperado ≤ 55, obtenido {score_brava}"
-
-    # 2. Cumbre (cumbre_it_pm, hoy 80,9): ≤ 65; «Experiencia en PM (+5 años…)» queda BRECHA_REAL dura.
-    cumbre = fixtures["cumbre_it_pm"]
-    reqs_cumbre = aplicar_reglas(
-        cumbre["requisitos"],
-        cumbre["puesto"],
-        areas,
-        base_candidato,
-    )
-    score_cumbre, _ = calculate_match_score_with_breakdown(reqs_cumbre)
-    assert score_cumbre <= 65.0, f"Cumbre esperado ≤ 65, obtenido {score_cumbre}"
-    pm_req = next(r for r in reqs_cumbre if "PM (+5 años" in r["nombre"])
-    assert pm_req["estado"] == "BRECHA_REAL"
-    assert pm_req.get("dura") == "anios"
-    assert pm_req.get("approved") is False
-
-    # 3. DevOps (devops_5_anios, hoy 93,3): < 70; «Experiencia DevOps o SRE (+5 años)» BRECHA_REAL dura.
-    devops = fixtures["devops_5_anios"]
-    reqs_devops = aplicar_reglas(
-        devops["requisitos"],
-        devops["puesto"],
-        areas,
-        base_candidato,
-    )
-    score_devops, _ = calculate_match_score_with_breakdown(reqs_devops)
-    assert score_devops < 70.0, f"DevOps esperado < 70, obtenido {score_devops}"
-    devops_req = next(r for r in reqs_devops if "DevOps o SRE (+5 años)" in r["nombre"])
-    assert devops_req["estado"] == "BRECHA_REAL"
-    assert devops_req.get("dura") == "anios"
-    assert devops_req.get("approved") is False
-
-    # 4. Faro (faro_logistica): requisitos de modalidad/ubicación/jornada/horario/incorporación
-    # quedan logistico; quitarlos de la lista no cambia la nota (logística neutral).
-    faro = fixtures["faro_logistica"]
-    reqs_ruth = aplicar_reglas(
-        faro["requisitos"],
-        faro["puesto"],
-        areas,
-        base_candidato,
-    )
-    score_faro_con, _ = calculate_match_score_with_breakdown(reqs_ruth)
-
-    # Verificar que los logísticos fueron marcados
-    nombres_logisticos = [
-        "Modalidad 100 por ciento remoto",
-        "Ubicación en Argentina",
-        "Jornada Full Time",
-        "Horario España con flexibilidad",
-        "Incorporación inmediata",
-    ]
-    for r in reqs_ruth:
-        if r["nombre"] in nombres_logisticos:
-            assert r.get("logistico") is True, f"Requisito logístico no marcado: {r['nombre']}"
-
-    sin_logisticos = [r for r in reqs_ruth if not r.get("logistico")]
-    score_faro_sin, _ = calculate_match_score_with_breakdown(sin_logisticos)
-    assert round(score_faro_con, 1) == round(score_faro_sin, 1), (
-        f"Logística no fue neutral en Faro: con={score_faro_con}, sin={score_faro_sin}"
-    )
 
 
 def test_manuales_e_idempotencia():
@@ -300,15 +195,6 @@ def test_manuales_e_idempotencia():
 
 
 def test_integracion_aprendizaje_antes_de_reglas(tmp_path, monkeypatch):
-    # invariante: el desglose conserva su estructura y no falla con entradas vacías
-    score_vacio, desglose_vacio = calculate_match_score_with_breakdown([])
-    assert score_vacio == 0.0
-    assert "brechas" in desglose_vacio
-    assert "transferibles" in desglose_vacio
-
-    if os.environ.get("INVARIANT_CHECK") == "1":
-        return
-
     monkeypatch.setattr("core.paths.DATA_DIR", tmp_path)
     areas_mock = [
         {"area": "análisis técnico funcional", "anios": "7"},

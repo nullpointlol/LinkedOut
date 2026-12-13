@@ -3,16 +3,14 @@ import contextlib
 import copy
 import json
 import re
-import unicodedata
 import logging
 from pathlib import Path
-from typing import Dict, Any, List, Optional, Tuple
+from typing import Dict, Any, List, Optional
 from core.afinidad_reglas import aplicar_reglas, cargar_base_candidato
 from core.aprendizajes import aplicar_aprendizajes_a_requisitos
 from core.competencias import para_prompt as competencias_para_prompt
 from core.bridge import AntigravityBridge, radar_agy_cwd
-from core.cv_guardas import es_requisito_logistico
-from core.descartes import cargar_restricciones, cumple_limite_edad, escrita_en_ingles, motivos_descarte
+from core.descartes import cargar_restricciones, cumple_limite_edad, escrita_en_ingles, marcar_deseables, motivos_descarte
 from core.expander import CapabilityExpanderAgent
 from core.paths import DATA_DIR
 from core.perfil_areas import anios_por_area_en_cache
@@ -29,141 +27,8 @@ class AnalisisSinIA(RuntimeError):
     """El modelo no devolvió un análisis válido; no hay análisis determinista."""
 
 
-# Requisitos genéricos (actitudes, logística, ofimática): no definen si el candidato sirve para el rol, así que
-# pesan poco («Administrativo/a» daba 96 por «Excel», «jornada completa», «perfil organizado»).
-_RE_REQUISITO_GENERICO = re.compile(
-    r"\b(?:perfil|actitud|proactiv\w*|organizad\w*|responsab(?:le|ilidad)\w*|comunicaci\w*|trabajo en equipo|"
-    r"empat\w*|curiosidad|iniciativa|interes|orientaci\w* a|pensamiento|capacidad(?:es)? de|habilidades|"
-    r"disponibilidad|jornada|full ?time|part ?time|horario|modalidad|presencial|remot\w*|hibrid\w*|"
-    r"residencia|radicaci\w*|zona|movilidad|secundario|paquete office|office|excel|ingles|idioma\w*)\b"
-)
-PESO_GENERICO = 0.25
 # Requisitos que toda oferta tiene aunque no los escriba (el idioma de trabajo es el de la oferta)
 IMPLICITOS = ("idioma", "ubicacion", "modalidad")
-PESO_DESEABLE = 0.5
-VALOR_TRANSFERIBLE_APROBADO = 0.70
-# Transferible que el usuario desaprobó a mano: crédito parcial
-VALOR_TRANSFERIBLE = 0.4
-
-
-def _sin_tildes(texto: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFD", (texto or "").lower()) if unicodedata.category(c) != "Mn")
-
-
-def peso_requisito(tag: Dict[str, Any]) -> float:
-    # Residencia, modalidad, jornada o cómo postularse no miden si el candidato sirve: no suman afinidad
-    # (un post de 91 caracteres daba 100% con «Residencia» y «Envío de CV» en match)
-    if tag.get("logistico") or es_requisito_logistico(tag.get("nombre", "")):
-        return 0.0
-    estado = (tag.get("estado") or "").upper()
-    tipo = (tag.get("tipo") or "").upper()
-    if estado == "BRECHA_REAL" and tipo == "REQUISITO_EXCLUYENTE":
-        return 2.0 if tag.get("dura") else 1.5
-    if _RE_REQUISITO_GENERICO.search(_sin_tildes(tag.get("nombre", ""))):
-        return PESO_GENERICO
-    return PESO_DESEABLE if tipo == "REQUISITO_DESEABLE" else 1.0
-
-
-def calculate_match_score_with_breakdown(tags: List[Dict[str, Any]]) -> Tuple[float, Dict[str, Any]]:
-    """Calcula el Match Score honesto (0-100%) y el desglose de afinidad con la ruta al 100%.
-
-    Promedio ponderado: logística pesa 0; brechas excluyentes duras 2,0; brechas excluyentes comunes 1,5;
-    luego genéricos 0,25, deseables 0,5 y responsabilidades y demás excluyentes 1.
-    Match directo vale 1, transferible aprobado 0,70 y transferible no aprobado 0,40.
-    Limitado por tope = max(0, 100 - 12 * D) donde D cuenta brechas duras no logísticas con estado BRECHA_REAL.
-    Las entradas que no son dict (un análisis dañado) se ignoran."""
-    tags = [t for t in (tags or []) if isinstance(t, dict)]
-    if not tags:
-        return 0.0, {
-            "puntos_faltantes": 100.0,
-            "brechas": [],
-            "transferibles": [],
-            "camino_al_100": "No se detectaron requerimientos para evaluar afinidad."
-        }
-
-    peso_total = sum(peso_requisito(t) for t in tags) or 1.0
-    weighted_sum = 0.0
-    brechas = []
-    transferibles = []
-
-    for tag in tags:
-        nombre = tag.get("nombre", "").strip() or "Requisito sin nombre"
-        estado = (tag.get("estado") or "").upper()
-        approved = tag.get("approved", True if estado == "MATCH_DIRECTO" else False)
-        peso = peso_requisito(tag)
-        pts_per_req = 100.0 * peso / peso_total
-
-        if estado == "MATCH_DIRECTO":
-            weighted_sum += peso
-        elif estado == "TRANSFERIBLE":
-            valor = VALOR_TRANSFERIBLE_APROBADO if approved else VALOR_TRANSFERIBLE
-            weighted_sum += peso * valor
-            deduccion = pts_per_req * (1.0 - valor)
-            transferibles.append({
-                "nombre": nombre,
-                "approved": bool(approved),
-                "puntos_deducidos": round(deduccion, 1)
-            })
-        elif estado == "BRECHA_REAL":
-            deduccion = pts_per_req * 1.0
-            item = {
-                "nombre": nombre,
-                "puntos_deducidos": round(deduccion, 1)
-            }
-            if tag.get("dura"):
-                item["dura"] = tag["dura"]
-            brechas.append(item)
-        else:
-            if approved:
-                weighted_sum += peso
-            else:
-                deduccion = pts_per_req * 1.0
-                item = {
-                    "nombre": nombre,
-                    "puntos_deducidos": round(deduccion, 1)
-                }
-                if tag.get("dura"):
-                    item["dura"] = tag["dura"]
-                brechas.append(item)
-
-    promedio = (weighted_sum / peso_total) * 100.0
-    d_count = sum(
-        1 for t in tags
-        if not (t.get("logistico") or es_requisito_logistico(t.get("nombre", "")))
-        and t.get("dura")
-        and (t.get("estado") or "").upper() == "BRECHA_REAL"
-    )
-    tope = max(0.0, 100.0 - 12.0 * d_count)
-    score = round(max(0.0, min(promedio, tope)), 1)
-    puntos_faltantes = round(max(0.0, 100.0 - score), 1)
-
-    brechas_nombres = [b["nombre"] for b in brechas]
-    transferibles_nombres = [t["nombre"] for t in transferibles]
-
-    if score >= 100.0 or puntos_faltantes == 0.0:
-        camino_al_100 = "Perfil 100% alineado con los requerimientos."
-    elif brechas_nombres and transferibles_nombres:
-        camino_al_100 = f"Para alcanzar el 100%, falta validar: {', '.join(brechas_nombres)} o certificar {', '.join(transferibles_nombres)} en experiencia directa."
-    elif brechas_nombres:
-        camino_al_100 = f"Para alcanzar el 100%, falta validar o adquirir experiencia en: {', '.join(brechas_nombres)}."
-    elif transferibles_nombres:
-        camino_al_100 = f"Para alcanzar el 100%, certificar competencias transferibles en experiencia directa: {', '.join(transferibles_nombres)}."
-    else:
-        camino_al_100 = f"Para alcanzar el 100%, falta cubrir {puntos_faltantes}% de los requerimientos."
-
-    breakdown = {
-        "puntos_faltantes": puntos_faltantes,
-        "brechas": brechas,
-        "transferibles": transferibles,
-        "camino_al_100": camino_al_100
-    }
-    return score, breakdown
-
-
-def calculate_match_score(tags: List[Dict[str, Any]]) -> float:
-    """Calcula el Match Score dinámico honesto sin techo artificial (alcanza el 100.0% si todos los requisitos hacen match directo)."""
-    score, _ = calculate_match_score_with_breakdown(tags)
-    return score
 
 
 class StrategistAgent:
@@ -256,6 +121,7 @@ Responde ÚNICAMENTE un objeto JSON válido con las claves:
 - "requisitos": list[{{"nombre": str, "tipo": "RESPONSABILIDAD"|"REQUISITO_EXCLUYENTE"|"REQUISITO_DESEABLE", "estado": "MATCH_DIRECTO"|"TRANSFERIBLE"|"BRECHA_REAL", "justificacion": str, "equivalencia": str|null, "approved": bool, "fuente": "cv"|"competencias"|null, "implicito": "idioma"|"ubicacion"|"modalidad"|null}}]
 - "fuente": de dónde sale la evidencia de un MATCH_DIRECTO o TRANSFERIBLE (la EXPERIENCIA REAL o las COMPETENCIAS); la justificación la cita. Sin evidencia en ninguna de las dos, BRECHA_REAL y fuente null.
 - Cada requisito suma "texto": str (cita literal), "eliminatorio": bool; "categoria_descarte" solo cuando eliminatorio es true, según la regla de restricciones.
+- DESEABLES: lo que la oferta presenta como deseable, plus, «suma puntos», valorable, ideal o no excluyente es REQUISITO_DESEABLE. Se evalúa igual (MATCH_DIRECTO, TRANSFERIBLE o BRECHA_REAL), pero es informativo: no cuenta para la afinidad ni descarta.
 - EXPERIENCIA EN UN ROL («experiencia como líder de soporte»): TRANSFERIBLE si la EXPERIENCIA REAL o las COMPETENCIAS muestran esas funciones aunque sin ese título; BRECHA_REAL solo si no hay ninguna.
 - VARIAS BÚSQUEDAS EN UN POST: analizá solo la que mejor encaja con el candidato; sus requisitos son los de esa búsqueda, nunca los de las otras.
 - REQUISITOS IMPLÍCITOS, siempre aunque la oferta no los escriba: el idioma de trabajo (el que pida la oferta o, si no pide ninguno, el idioma en que está escrita), comparado con los idiomas del candidato; y la ubicación y la modalidad cuando el texto las indique. Van con "implicito" y tipo REQUISITO_EXCLUYENTE; "texto" cita la frase de la oferta que lo muestra. Si la oferta ya los escribe, ese requisito lleva "implicito" y no se repite.
@@ -298,6 +164,7 @@ Responde ÚNICAMENTE un objeto JSON válido con las claves:
                             t["tipo"] = "REQUISITO_DESEABLE"
                         else:
                             t["tipo"] = "REQUISITO_EXCLUYENTE"
+                marcar_deseables(tags)
                 # Lo que el usuario ya confirmó en otra oferta no vuelve a aparecer como brecha
                 aplicar_aprendizajes_a_requisitos(tags)
                 areas = anios_por_area_en_cache()
@@ -343,9 +210,6 @@ Responde ÚNICAMENTE un objeto JSON válido con las claves:
                     # también pueden repetirse requisitos devueltos por el proveedor.
                     unicos = {(m["requisito"], m["categoria"]): m for m in verificados}
                     result["no_apto"] = {"motivos": list(unicos.values())}
-                score, desglose = calculate_match_score_with_breakdown(tags)
-                result["match_score"] = score
-                result["desglose_afinidad"] = desglose
                 return result
             else:
                 logger.error(f"[StrategistAgent] Respuesta LLM sin estructura de requisitos esperada: {result}")

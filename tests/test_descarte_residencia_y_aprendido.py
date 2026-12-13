@@ -64,10 +64,11 @@ def test_hibrido_en_una_ciudad_del_exterior_no_descarta():
     assert descartes.motivos_descarte({"requisitos": [req]}, RESTRICCIONES) == []
 
 
-def test_me_descarta_vale_en_una_responsabilidad_y_un_deseable():
+def test_me_descarta_vale_en_una_responsabilidad_y_nunca_en_un_deseable():
     reqs = [_req("Reclutamiento masivo de candidatos", tipo="RESPONSABILIDAD", eliminatorio_usuario=True),
-            _req("Experiencia en servicios legales", tipo="REQUISITO_DESEABLE", eliminatorio_usuario=True)]
-    assert [m["categoria"] for m in descartes.motivos_descarte({"requisitos": reqs}, RESTRICCIONES)] == ["RUBRO", "RUBRO"]
+            _req("Experiencia en servicios legales", tipo="REQUISITO_DESEABLE", eliminatorio_usuario=True),
+            _req("Residir en Córdoba", tipo="REQUISITO_DESEABLE", eliminatorio_usuario=True)]
+    assert [m["categoria"] for m in descartes.motivos_descarte({"requisitos": reqs}, RESTRICCIONES)] == ["RUBRO"]
     # sin la decisión del usuario, una responsabilidad no descarta sola
     assert descartes.motivos_descarte({"requisitos": [_req("Reclutamiento masivo", tipo="RESPONSABILIDAD")]}, RESTRICCIONES) == []
 
@@ -108,8 +109,9 @@ def test_un_descarte_aprendido_no_descarta_lo_deseable(aprendido, req):
     aprendizajes.aplicar_aprendizajes_a_requisitos(reqs)
     assert reqs[0]["eliminatorio_usuario"] is True and reqs[0]["descarte_aprendido"] is True
     assert descartes.motivos_descarte({"requisitos": reqs}, RESTRICCIONES) == []
-    reqs[0].pop("descarte_aprendido")  # «Me descarta» en esta misma oferta: vale siempre
-    assert [m["categoria"] for m in descartes.motivos_descarte({"requisitos": reqs}, RESTRICCIONES)] == ["RUBRO"]
+    reqs[0].pop("descarte_aprendido")  # marcado en esta misma oferta: solo si no es deseable
+    esperado = [] if req["tipo"] == "REQUISITO_DESEABLE" else ["RUBRO"]
+    assert [m["categoria"] for m in descartes.motivos_descarte({"requisitos": reqs}, RESTRICCIONES)] == esperado
 
 
 def test_una_tarea_que_solo_menciona_el_rubro_aprendido_no_descarta(aprendido):

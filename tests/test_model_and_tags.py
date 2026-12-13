@@ -3,7 +3,7 @@ import pytest
 from unittest.mock import AsyncMock, patch, MagicMock
 from fastapi.testclient import TestClient
 from core.bridge import AntigravityBridge, DEFAULT_MODEL
-from core.strategist import StrategistAgent, calculate_match_score, calculate_match_score_with_breakdown
+from core.strategist import StrategistAgent
 from server import app
 
 SAMPLE_DETAILED_OFFER = """
@@ -152,54 +152,6 @@ def test_html_and_js_contain_telemetry_and_model_elements():
     assert "/api/model-info" in js_content
     assert "actualizarTelemetriaModelo" in js_content
 
-    # UI debe contener contenedor y lógica para explicar camino al 100% de afinidad
-    assert "caminoAl100Container" in html_content
-    assert "camino_al_100" in js_content
+    assert "caminoAl100Container" not in html_content and "camino_al_100" not in js_content
 
 
-def test_calculate_match_score_reaches_100_when_all_match_and_explains_gaps():
-    # Todos en MATCH_DIRECTO deben dar 100.0%, no estar clavados en 92.0%
-    tags_perfect = [{"nombre": "Python", "estado": "MATCH_DIRECTO", "approved": True}]
-    score, desglose = calculate_match_score_with_breakdown(tags_perfect)
-    assert score == 100.0
-    assert calculate_match_score(tags_perfect) == 100.0
-    assert len(desglose["brechas"]) == 0
-    assert desglose["puntos_faltantes"] == 0.0
-
-    # Con brechas reales, debe detallar exactamente qué falta para llegar al 100
-    tags_mixed = [
-        {"nombre": "Python", "estado": "MATCH_DIRECTO", "approved": True},
-        {"nombre": "Docker", "estado": "BRECHA_REAL", "approved": False},
-        {"nombre": "SQL", "estado": "TRANSFERIBLE", "approved": True},
-    ]
-    score_mix, desglose_mix = calculate_match_score_with_breakdown(tags_mixed)
-    assert score_mix < 100.0
-    assert "Docker" in [b["nombre"] for b in desglose_mix["brechas"]]
-    assert "camino_al_100" in desglose_mix
-    assert "Docker" in desglose_mix["camino_al_100"]
-
-
-def test_api_cycle_state_returns_desglose_afinidad_and_camino_al_100():
-    from core.database import create_postulacion, update_postulacion
-    client = TestClient(app)
-    oferta_id = create_postulacion("Tech Lead Python", "Global Corp", "Python y Docker")
-    requisitos = [
-        {"nombre": "Python", "estado": "BRECHA_REAL", "approved": False},
-        {"nombre": "Docker", "estado": "MATCH_DIRECTO", "approved": True},
-    ]
-    update_postulacion(oferta_id, requisitos=requisitos)
-
-    # Simular ciclo de tag a MATCH_DIRECTO
-    cycle_res = client.post(f"/api/ofertas/{oferta_id}/tags/Python/cycle-state")
-    assert cycle_res.status_code == 200
-    data = cycle_res.json()
-    assert "desglose_afinidad" in data
-    assert "camino_al_100" in data["desglose_afinidad"]
-    assert "puntos_faltantes" in data["desglose_afinidad"]
-
-    # Detalle de oferta también debe exponer desglose_afinidad
-    detail_res = client.get(f"/api/ofertas/{oferta_id}")
-    assert detail_res.status_code == 200
-    detail = detail_res.json()
-    assert "desglose_afinidad" in detail
-    assert "camino_al_100" in detail["desglose_afinidad"]

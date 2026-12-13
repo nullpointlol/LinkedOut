@@ -1,27 +1,7 @@
 import pytest
-from core.strategist import StrategistAgent, calculate_match_score
+from core.strategist import StrategistAgent
 from core.writer import WriterAgent
 from core.auditor import AuditorAgent, scan_anti_ai_writing, evaluate_ats_compliance
-
-def test_calculate_match_score():
-    tags = [
-        {"nombre": "Python", "estado": "MATCH_DIRECTO", "approved": True},
-        {"nombre": "SQL", "estado": "MATCH_DIRECTO", "approved": True},
-        {"nombre": "AWS", "estado": "TRANSFERIBLE", "approved": True},    # Cuenta ponderado
-        {"nombre": "Docker", "estado": "TRANSFERIBLE", "approved": False}, # No cuenta si no está aprobado
-        {"nombre": "C++", "estado": "BRECHA_REAL", "approved": False},
-    ]
-    # 5 requisitos (transferible sin confirmar vale 0,4):
-    # 2 directos (2.0) + 1 transferible aprobado (0.70) + 1 sin aprobar (0.4) = 3.10 / 5.0 = 62%
-    score = calculate_match_score(tags)
-    assert score == 62.0
-
-    # Si se aprueba Docker:
-    tags[3]["approved"] = True
-    # 2.0 + 2 * 0.70 = 3.4 / 5.0 = 68%
-    new_score = calculate_match_score(tags)
-    assert new_score > score
-    assert new_score == 68.0
 
 def test_scan_anti_ai_writing_detects_prohibited_words():
     clean_text = "Desarrollé una automatización en Python para reducir en un 40% el tiempo de generación de reportes."

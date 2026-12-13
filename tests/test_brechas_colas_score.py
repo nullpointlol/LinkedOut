@@ -30,51 +30,6 @@ def sello():
                          "texto": "Disponibilidad para viajar al interior"}]}
 
 
-def test_pesos_exactos():
-    # invariante: plan, logística=0, genérico=0,25, deseable=0,5, resto=1.
-    for tag, peso in [
-        (req("Modalidad presencial en CABA", "BRECHA_REAL"), 0.0),
-        (req("Modalidad presencial en CABA"), 0.0),
-        (req("Inglés técnico"), 0.25),
-        (req("Docker", tipo="REQUISITO_DESEABLE"), 0.5),
-        (req("Docker", "BRECHA_REAL", "REQUISITO_DESEABLE"), 0.5),
-        (req("SQL", "BRECHA_REAL", "RESPONSABILIDAD"), 1.0),
-        (req("SQL"), 1.0),
-        (req("SQL", "TRANSFERIBLE", approved=True), 1.0),
-    ]:
-        assert strategist.peso_requisito(tag) == peso
-    tags = [req("SQL"), req("Docker", "BRECHA_REAL")]
-    original = copy.deepcopy(tags)
-    score, detalle = strategist.calculate_match_score_with_breakdown(tags)
-    assert tags == original  # invariante: función pura, entrada intacta en base.
-    if os.getenv("INVARIANT_CHECK") == "1":
-        return
-    assert strategist.peso_requisito(tags[1]) == 1.5
-    assert strategist.peso_requisito(req("Inglés técnico", "BRECHA_REAL")) == 1.5
-    assert score == 40.0  # base 50,0; 1 / (1 + 1,5) = 40%.
-    assert detalle["puntos_faltantes"] == 60.0
-    assert detalle["brechas"] == [{"nombre": "Docker", "puntos_deducidos": 60.0}]
-
-
-def test_scores_base_sin_brechas():
-    casos = [
-        ([req("SQL"), req("Docker", "TRANSFERIBLE", approved=True)], 85.0),
-        ([req("SQL"), req("Docker")], 100.0),
-        ([req("Modalidad presencial en CABA")], 0.0),
-    ]
-    for tags, esperado in casos:
-        original = copy.deepcopy(tags)
-        # invariante: bases numéricas medidas en plan: 85,0; 100,0; logística=0.
-        assert strategist.calculate_match_score(tags) == esperado
-        assert tags == original  # invariante: score base no muta requisitos.
-    if os.getenv("INVARIANT_CHECK") == "1":
-        return
-    # Sin techo artificial: ocho matches y dos brechas dan 8/11, no <=70.
-    assert strategist.calculate_match_score(
-        [req("SQL")] * 8 + [req("Docker", "BRECHA_REAL")] * 2
-    ) == 72.7
-
-
 @pytest.mark.parametrize("grupo,dias,score", [
     ("a", 0, 95), ("b", 0, 95), ("c", 0, 95),
     ("a", 40, 95), ("b", 40, 95), ("c", 40, 95), ("a", 0, 20),

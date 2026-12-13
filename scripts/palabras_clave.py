@@ -57,7 +57,7 @@ def _contar(textos: Iterable[str]) -> Counter:
 def reporte(conn: sqlite3.Connection, dias: int = 14, top: int = 40) -> str:
     utiles = [r[0] for r in conn.execute(
         f"SELECT texto FROM linkedin_posts WHERE estado IN {ESTADOS_UTILES} "
-        "OR (estado = 'ANALIZADA' AND CAST(json_extract(analisis, '$.match_score') AS REAL) > 70)")]
+        "OR estado = 'ANALIZADA'")]
     descartados = [r[0] for r in conn.execute("SELECT texto FROM linkedin_posts WHERE estado = 'DESCARTADO'")]
     cu, cd = _contar(utiles), _contar(descartados)
     nu, nd = len(utiles), len(descartados)
@@ -74,8 +74,7 @@ def reporte(conn: sqlite3.Connection, dias: int = 14, top: int = 40) -> str:
         "SELECT query, COUNT(*), "
         "SUM(CASE WHEN emails IS NOT NULL AND emails NOT IN ('', '[]') THEN 1 ELSE 0 END), "
         f"SUM(CASE WHEN estado NOT IN {FUERA_DEL_PORTAL} THEN 1 ELSE 0 END), "
-        f"SUM(CASE WHEN estado IN {ESTADOS_UTILES} OR (estado = 'ANALIZADA' AND "
-        "CAST(json_extract(analisis, '$.match_score') AS REAL) > 70) THEN 1 ELSE 0 END) "
+        f"SUM(CASE WHEN estado IN {ESTADOS_UTILES} OR estado = 'ANALIZADA' THEN 1 ELSE 0 END) "
         "FROM linkedin_posts WHERE datetime(created_at) >= datetime('now', ?) GROUP BY query ORDER BY 2 DESC")
     for query, n, email, portal, util in conn.execute(consulta, (f"-{int(dias)} days",)):
         n = n or 0

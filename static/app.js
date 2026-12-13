@@ -12,7 +12,7 @@ let isTextoOfertaExpanded = false;
 let filtroEstadoOfertas = 'TODAS'; // 'TODAS', 'SIN_CV', 'LISTAS'
 let filtroLifecycle = 'TODAS'; // 'TODAS', 'POR_POSTULAR', 'POSTULADA', 'EN_PROCESO', 'FINALIZADAS'
 let textoBusquedaOfertas = '';
-let criterioOrdenOfertas = 'match_desc'; // 'fecha_desc', 'fecha_asc', 'match_desc'
+let criterioOrdenOfertas = 'fecha_desc'; // 'fecha_desc', 'fecha_asc'
 let isDetalleSeguimientoOpen = false;
 
 // Estado del botón Descartar In-Place
@@ -443,16 +443,9 @@ function conectarSSE() {
   });
 }
 
-// Rediseño E4: ícono del sprite y clase del puntaje de afinidad (editor.css)
 function iconoSvg(nombre) {
   const gira = nombre === 'loader-circle' ? ' girando' : '';  // el de «cargando» gira (marco.css; quieto con reduced-motion)
   return `<svg class="ico ico-sm${gira}" aria-hidden="true"><use href="/static/iconos.svg#${nombre}"></use></svg>`;
-}
-function claseScore(score) {
-  if (score >= 80) return 'chip num chip-ok';
-  if (score >= 60) return 'chip num chip-warn';
-  if (score > 0) return 'chip num chip-danger';
-  return 'chip num';
 }
 
 // Selector de vista: 'manual' | 'radar' | 'editor' | 'perfil'
@@ -655,8 +648,6 @@ function filtrarYOrdenarOfertas(ofertas) {
     res.sort((a, b) => new Date((b.created_at || '').replace(' ', 'T') || 0) - new Date((a.created_at || '').replace(' ', 'T') || 0));
   } else if (criterioOrdenOfertas === 'fecha_asc') {
     res.sort((a, b) => new Date((a.created_at || '').replace(' ', 'T') || 0) - new Date((b.created_at || '').replace(' ', 'T') || 0));
-  } else if (criterioOrdenOfertas === 'match_desc') {
-    res.sort((a, b) => (b.match_score || 0) - (a.match_score || 0) || b.id - a.id);
   }
 
   return res;
@@ -755,7 +746,7 @@ function renderSelectorEtapa() {
   const cuenta = document.getElementById('etapaEditorCuenta');
   if (texto) texto.textContent = textoActivo;
   if (cuenta) cuenta.textContent = String(cuentaActiva);
-  const activos = (filtroEstadoOfertas !== 'TODAS' ? 1 : 0) + (criterioOrdenOfertas !== 'match_desc' ? 1 : 0);
+  const activos = (filtroEstadoOfertas !== 'TODAS' ? 1 : 0) + (criterioOrdenOfertas !== 'fecha_desc' ? 1 : 0);
   const badge = document.getElementById('filtrosEditorCuenta');
   if (badge) {
     badge.hidden = activos === 0;
@@ -864,8 +855,6 @@ function renderizarListaOfertas(ofertas = null, selectedId = null) {
 
   listaFiltrada.forEach((o) => {
     const isSelected = selectedId && o.id === selectedId;
-    const score = Math.round(o.match_score || 0);
-
     const estado = o.estado_postulacion || 'POR_POSTULAR';
     const dias = formatearDiasTranscurridos(o.fecha_postulacion);
     const [estadoLabel, badgeClase] = ESTADOS_POSTULACION[estado] || ESTADOS_POSTULACION.POR_POSTULAR;
@@ -889,7 +878,6 @@ function renderizarListaOfertas(ofertas = null, selectedId = null) {
     card.innerHTML = `
       <div class="oferta-item-fila">
         <h3 class="oferta-item-titulo">${escapeHtml(o.titulo || 'Posición Técnica')}</h3>
-        <span data-score class="${claseScore(score)}${afinidad && afinidad.mayormenteAprendido ? ' oferta-item-tenue' : ''}">${score}%</span>
       </div>
       ${htmlAfinidad(afinidad)}
       <div class="oferta-item-fila">
@@ -1068,9 +1056,6 @@ function renderOferta(data) {
     });
   }
 
-  // Match Score Dinámico
-  actualizarScoreVisual(data.match_score, data.desglose_afinidad || data.analisis?.desglose_afinidad);
-
   // Renderizar Lista de Requisitos con Filtro
   try {
     renderizarListaTags();
@@ -1112,12 +1097,6 @@ function renderOferta(data) {
     : null;
 
   const verdictEl = document.getElementById('auditVerdict');
-  const afinidadEl = document.getElementById('auditAfinidadScore');
-  const scoreAfinidad = data.match_score != null ? Math.round(data.match_score) : null;
-
-  if (afinidadEl) {
-    afinidadEl.textContent = scoreAfinidad != null ? `${scoreAfinidad}%` : '--%';
-  }
 
   const atsEl = document.getElementById('atsScoreValue');
   const aiEl = document.getElementById('aiScoreValue');
@@ -1129,7 +1108,7 @@ function renderOferta(data) {
   const dedTotal = document.getElementById('auditDeductionsTotal');
 
   if (audit) {
-    const verdict = audit.verdict || (scoreAfinidad != null && scoreAfinidad >= 80 ? 'PASE A ENTREVISTA' : 'REQUIERE REMEDIACIÓN');
+    const verdict = audit.verdict || 'REQUIERE REMEDIACIÓN';
     if (verdictEl) {
       verdictEl.textContent = verdict;
       verdictEl.className = verdict === 'PASE A ENTREVISTA' ? 'chip chip-ok' : 'chip chip-warn';
@@ -1322,67 +1301,10 @@ function setPanelCentralTab(tab) {
 }
 
 // Helpers para Match Score reactivo y aprendizajes
-function actualizarScoreVisual(scoreNum, desglose = null) {
-  const score = Math.round(scoreNum || 0);
-  const scoreText = document.getElementById('scoreText');
-  const scoreBar = document.getElementById('scoreBar');
-  const verdictBadge = document.getElementById('scoreVerdictBadge');
-
-  if (scoreText) scoreText.textContent = `${score}%`;
-  if (scoreBar) scoreBar.style.width = `${score}%`;
-
-  if (verdictBadge) {
-    if (score >= 80) {
-      verdictBadge.textContent = 'Pase a Entrevista';
-      verdictBadge.className = 'xs editor-ok';
-    } else if (score >= 60) {
-      verdictBadge.textContent = 'Transferibles Aceptables';
-      verdictBadge.className = 'xs editor-atencion';
-    } else {
-      verdictBadge.textContent = 'Brecha Significativa';
-      verdictBadge.className = 'xs editor-falta';
-    }
-  }
-
-  // Renderizar explicación accionable bajo el puntaje de afinidad
-  let caminoContainer = document.getElementById('caminoAl100Container');
-  if (!caminoContainer) {
-    const barEl = document.getElementById('scoreBar');
-    const barParent = barEl ? barEl.parentElement : null;
-    if (barParent) {
-      caminoContainer = document.createElement('div');
-      caminoContainer.id = 'caminoAl100Container';
-      barParent.insertAdjacentElement('afterend', caminoContainer);
-    }
-  }
-
-  if (caminoContainer) {
-    const desgloseObj = desglose || ofertaActual?.desglose_afinidad || ofertaActual?.analisis?.desglose_afinidad;
-    if (desgloseObj && desgloseObj.camino_al_100) {
-      if (score >= 100) {
-        caminoContainer.innerHTML = `<p class="editor-camino editor-ok">${iconoSvg('circle-check')}${escapeHtml(desgloseObj.camino_al_100)}</p>`;
-      } else {
-        caminoContainer.innerHTML = `<p class="editor-camino">${iconoSvg('info')}${escapeHtml(desgloseObj.camino_al_100)}</p>`;
-      }
-    } else if (score >= 100) {
-      caminoContainer.innerHTML = `<p class="editor-camino editor-ok">${iconoSvg('circle-check')}Tu perfil cumple todos los requisitos.</p>`;
-    } else {
-      caminoContainer.innerHTML = '';
-    }
-  }
-}
-window.actualizarScoreVisual = actualizarScoreVisual;
-
-function actualizarCardOfertaSidebar(ofertaId, scoreNum, requisitos) {
+function actualizarCardOfertaSidebar(ofertaId, requisitos) {
   const card = document.getElementById(`card-oferta-${ofertaId}`);
   if (!card) return;
-  const score = Math.round(scoreNum || 0);
   const afinidad = resumenAfinidad(requisitos);
-  const scoreBadge = card.querySelector('[data-score]');
-  if (scoreBadge) {
-    scoreBadge.textContent = `${score}%`;
-    scoreBadge.className = `${claseScore(score)}${afinidad && afinidad.mayormenteAprendido ? ' oferta-item-tenue' : ''}`;
-  }
   const linea = card.querySelector('[data-afinidad]');
   if (linea && afinidad) linea.outerHTML = htmlAfinidad(afinidad);
 }
@@ -1390,10 +1312,15 @@ window.actualizarCardOfertaSidebar = actualizarCardOfertaSidebar;
 
 // Desglose de la afinidad: cuántos requisitos cumplís, son transferibles, son brecha o están cubiertos por un aprendizaje
 // (mismo criterio que la vista Radar). Sin requisitos devuelve null.
+function esDeseable(r) {
+  // Los deseables son informativos: van aparte y no entran en el conteo (mismo criterio que el servidor)
+  return (r.tipo || '').toUpperCase() === 'REQUISITO_DESEABLE';
+}
+
 function resumenAfinidad(requisitos) {
   const d = { cumple: 0, transferible: 0, brecha: 0, aprendido: 0, total: 0 };
   (Array.isArray(requisitos) ? requisitos : []).forEach((r) => {
-    if (!r || typeof r !== 'object') return;
+    if (!r || typeof r !== 'object' || esDeseable(r)) return;
     d.total += 1;
     const aprendido = r.aprendido || (typeof esTagAprendido === 'function' && esTagAprendido(r.nombre));
     if (r.estado === 'BRECHA_REAL') d.brecha += 1;
@@ -1408,7 +1335,7 @@ function resumenAfinidad(requisitos) {
   if (d.transferible) partes.push(plural(d.transferible, 'transferible', 'transferibles'));
   if (d.aprendido) partes.push(plural(d.aprendido, 'aprendido', 'aprendidos'));
   partes.push(`${d.brecha} ${d.brecha === 1 ? 'falta' : 'faltan'}`);
-  let titulo = `Afinidad calculada sobre ${plural(d.total, 'requisito', 'requisitos')}: ${d.cumple} los cumplís por tu experiencia, ` +
+  let titulo = `${plural(d.total, 'requisito', 'requisitos')}: ${d.cumple} los cumplís por tu experiencia, ` +
     `${d.aprendido} porque los marcaste como aprendidos`;
   if (d.transferible) titulo += `, ${d.transferible} por experiencia parecida`;
   if (d.brecha) titulo += `, ${d.brecha} todavía sin cubrir`;
@@ -1599,17 +1526,6 @@ function limpiarDetalleOferta() {
   }
   const doloresList = document.getElementById('listaDolores');
   if (doloresList) doloresList.innerHTML = '<li class="editor-vacio">Esperando el análisis de la oferta...</li>';
-  const scoreText = document.getElementById('scoreText');
-  if (scoreText) scoreText.textContent = '0%';
-  const scoreBar = document.getElementById('scoreBar');
-  if (scoreBar) scoreBar.style.width = '0%';
-  const caminoContainer = document.getElementById('caminoAl100Container');
-  if (caminoContainer) caminoContainer.innerHTML = '';
-  const scoreVerdict = document.getElementById('scoreVerdictBadge');
-  if (scoreVerdict) {
-    scoreVerdict.textContent = 'Pendiente';
-    scoreVerdict.className = 'xs muted';
-  }
   const tagsList = document.getElementById('contenedorTags');
   if (tagsList) tagsList.innerHTML = '<p class="editor-vacio">No hay requisitos clasificados.</p>';
   const matrizCont = document.getElementById('contenedorMatrizOferta');
@@ -1627,8 +1543,6 @@ function limpiarDetalleOferta() {
   if (auditBox) auditBox.classList.add('hidden');
   const atsScore = document.getElementById('atsScoreValue');
   if (atsScore) atsScore.textContent = '--%';
-  const afinidadEl = document.getElementById('auditAfinidadScore');
-  if (afinidadEl) afinidadEl.textContent = '--%';
   const kwPctEl = document.getElementById('keywordCoveragePct');
   if (kwPctEl) kwPctEl.textContent = '--%';
   const kwContainer = document.getElementById('keywordCoverageTags');
@@ -1753,7 +1667,7 @@ function renderizarListaTags() {
   const filtrados = reqs.map((r, idx) => ({ ...r, originalIdx: idx })).filter((r) => {
     if (currentTagFilter === 'TODOS') return true;
     if (['MATCH_DIRECTO', 'TRANSFERIBLE', 'BRECHA_REAL'].includes(currentTagFilter)) {
-      return (r.estado || '').toUpperCase() === currentTagFilter;
+      return (r.estado || '').toUpperCase() === currentTagFilter && !esDeseable(r);
     }
     if (['RESPONSABILIDAD', 'REQUISITO_EXCLUYENTE', 'REQUISITO_DESEABLE'].includes(currentTagFilter)) {
       return (r.tipo || '').toUpperCase() === currentTagFilter;
@@ -1766,7 +1680,17 @@ function renderizarListaTags() {
     return;
   }
 
+  // Dos segmentos: primero requisitos y responsabilidades, después los deseables (informativos)
+  filtrados.sort((x, y) => Number(esDeseable(x)) - Number(esDeseable(y)));
+  let cabeceraDeseables = currentTagFilter === 'REQUISITO_DESEABLE';
   filtrados.forEach((r) => {
+    if (esDeseable(r) && !cabeceraDeseables) {
+      cabeceraDeseables = true;
+      const cab = document.createElement('p');
+      cab.className = 'editor-h3';
+      cab.textContent = 'Deseables · informativos';
+      tagsContainer.appendChild(cab);
+    }
     const estado = (r.estado || '').toUpperCase();
     const safeNombre = escapeHtml(r.nombre);
     const isLearned = typeof esTagAprendido === 'function' && esTagAprendido(r.nombre);
@@ -1825,16 +1749,7 @@ async function toggleTagItem(tagIndex) {
     ofertaActual = await res.json();
     renderOferta(ofertaActual);
 
-    // Actualizar badge en lista lateral
-    const card = document.getElementById(`card-oferta-${ofertaActual.id}`);
-    if (card) {
-      const score = Math.round(ofertaActual.match_score || 0);
-      const scoreBadge = card.querySelector('[data-score]');
-      if (scoreBadge) {
-        scoreBadge.textContent = `${score}%`;
-        scoreBadge.className = claseScore(score);
-      }
-    }
+    actualizarCardOfertaSidebar(ofertaActual.id, ofertaActual.requisitos);
   } catch (err) {
     console.error('Error toggling tag:', err);
   }
@@ -2267,23 +2182,13 @@ window.ciclarEstadoTag = async function(ofertaId, tagName) {
       if (data.requisitos) {
         ofertaActual.requisitos = data.requisitos;
       }
-      if (typeof data.match_score === 'number') {
-        ofertaActual.match_score = data.match_score;
-      }
-      if (data.desglose_afinidad) {
-        ofertaActual.desglose_afinidad = data.desglose_afinidad;
-      }
-
-      // 1. Recalcular y actualizar reactivamente el Match Score visual en la barra superior
-      actualizarScoreVisual(ofertaActual.match_score, data.desglose_afinidad || ofertaActual.desglose_afinidad);
-
-      // 2. Re-renderizar matriz y lista de tags reactivamente
+      // Re-renderizar matriz y lista de tags reactivamente
       const matrizOferta = ofertaActual.analisis?.matriz_oferta || null;
       renderMatrizOferta(matrizOferta, ofertaId);
       renderizarListaTags();
 
-      // 3. Actualizar badge de la oferta en la barra lateral izquierda
-      actualizarCardOfertaSidebar(ofertaId, ofertaActual.match_score, ofertaActual.requisitos);
+      // Actualizar la tarjeta de la oferta en la barra lateral izquierda
+      actualizarCardOfertaSidebar(ofertaId, ofertaActual.requisitos);
     }
   } catch (err) {
     console.error('Error al alternar estado del tag:', err);

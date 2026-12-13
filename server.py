@@ -889,7 +889,6 @@ async def _run_pipeline_task_impl(postulacion_id: int, url: Optional[str] = None
             titulo=final_titulo,
             dolores_empresa=analisis.get("dolores_empresa", []),
             requisitos=reqs,
-            match_score=analisis.get("match_score", 0.0),
             analisis=analisis,
         )
 
@@ -897,7 +896,7 @@ async def _run_pipeline_task_impl(postulacion_id: int, url: Optional[str] = None
         total_reqs = len(reqs)
         match_dir = len([r for r in reqs if r.get("estado") == "MATCH_DIRECTO"])
         brechas_count = len([r for r in reqs if r.get("estado") == "BRECHA_REAL"])
-        milestone1_detail = f"Estratega completado: {total_reqs} requisitos detectados ({match_dir} directos, {brechas_count} brechas). Score de afinidad: {analisis.get('match_score', 0):.1f}%."
+        milestone1_detail = f"Estratega completado: {total_reqs} requisitos detectados ({match_dir} directos, {brechas_count} brechas)."
         await emit_milestone(
             postulacion_id=postulacion_id,
             phase=1,
@@ -912,7 +911,6 @@ async def _run_pipeline_task_impl(postulacion_id: int, url: Optional[str] = None
                 "total_requisitos": total_reqs,
                 "match_directo": match_dir,
                 "brechas": brechas_count,
-                "match_score": analisis.get("match_score", 0.0),
             },
         )
 
@@ -963,7 +961,6 @@ async def _run_pipeline_task_impl(postulacion_id: int, url: Optional[str] = None
             "phase": 4,
             "percent": 100,
             "elapsed_seconds": int(time.time() - pipeline_start_time),
-            "score": analisis.get("match_score", 0.0),
             "telemetry": telemetry,
             "message": "¡Documentación generada con éxito!",
         })
@@ -1168,7 +1165,6 @@ async def recalculate_cv_task(postulacion_id: int):
             "empresa": postulacion.get("empresa") or analisis_db.get("empresa") or "Empresa Líder",
             "dolores_empresa": postulacion.get("dolores_empresa") or analisis_db.get("dolores_empresa", []),
             "requisitos": postulacion.get("requisitos") or analisis_db.get("requisitos", []),
-            "match_score": postulacion.get("match_score", 0.0),
             "coincidencias": analisis_db.get("coincidencias", []),
             "transferibles": analisis_db.get("transferibles", []),
             "brechas": analisis_db.get("brechas", []),
@@ -1209,7 +1205,6 @@ async def recalculate_cv_task(postulacion_id: int):
             "phase": 4,
             "percent": 100,
             "elapsed_seconds": int(time.time() - pipeline_start_time),
-            "score": analisis.get("match_score", 0.0),
             "telemetry": telemetry,
             "message": "¡CV y Pitch actualizados con éxito!",
         })
@@ -1379,7 +1374,6 @@ async def remediate_cv_task(postulacion_id: int):
             "phase": 4,
             "percent": 100,
             "elapsed_seconds": int(time.time() - pipeline_start_time),
-            "score": postulacion.get("match_score", 0.0),
             "telemetry": telemetry,
             "message": "¡CV corregido conforme a las directivas de auditoría!",
         })
@@ -1489,7 +1483,7 @@ async def api_crear_ofertas_batch(payload: BatchURLsIn):
 
 @app.get("/api/ofertas", dependencies=_GUARDA)
 def api_listar_ofertas(filtro_lifecycle: Optional[str] = None, origen: str = "manual"):
-    """Lista las ofertas almacenadas ordenadas por match_score descendente con soporte para filtro de ciclo de vida.
+    """Lista las ofertas almacenadas, de la más nueva a la más vieja, con soporte para filtro de ciclo de vida.
     `origen=radar`: las postulaciones del Radar sin post (el historial de la vista Radar)."""
     if origen not in ("manual", "radar"):
         raise HTTPException(status_code=422, detail="Origen inválido. Válidos: ['manual', 'radar']")
@@ -1553,12 +1547,10 @@ def api_detalle_oferta(postulacion_id: int):
         analisis["matriz_oferta"] = extract_matriz_oferta(reqs)
     analisis["requisitos"] = reqs
 
-    if "desglose_afinidad" not in analisis or not analisis["desglose_afinidad"]:
-        from core.strategist import calculate_match_score_with_breakdown
-        _, desglose = calculate_match_score_with_breakdown(reqs)
-        analisis["desglose_afinidad"] = desglose
+    analisis.pop("match_score", None)
+    analisis.pop("desglose_afinidad", None)
+    postulacion.pop("match_score", None)
     postulacion["analisis"] = analisis
-    postulacion["desglose_afinidad"] = analisis.get("desglose_afinidad")
 
     # no se generan pitch ni pitches multicanal (tampoco al responder el detalle)
 
@@ -1683,22 +1675,11 @@ def api_cycle_tag_state(postulacion_id: int, tag_name: str):
     if isinstance(requisitos, list) and len(requisitos) > 0:
         analisis["matriz_oferta"] = extract_matriz_oferta(requisitos)
 
-    from core.strategist import calculate_match_score_with_breakdown
-    if isinstance(requisitos, list) and len(requisitos) > 0:
-        new_score, desglose = calculate_match_score_with_breakdown(requisitos)
-    else:
-        new_score = float(postulacion.get("match_score", 0.0) or 0.0)
-        desglose = {
-            "puntos_faltantes": round(max(0.0, 100.0 - new_score), 1),
-            "brechas": [],
-            "transferibles": [],
-            "camino_al_100": "Perfil 100% alineado con los requerimientos." if new_score >= 100.0 else ""
-        }
-    analisis["match_score"] = new_score
-    analisis["desglose_afinidad"] = desglose
+    analisis.pop("match_score", None)
+    analisis.pop("desglose_afinidad", None)
     analisis["requisitos"] = requisitos
 
-    update_postulacion(postulacion_id, analisis=analisis, requisitos=requisitos, match_score=new_score)
+    update_postulacion(postulacion_id, analisis=analisis, requisitos=requisitos)
 
     registrar_aprendizaje(display_name, nuevo_estado)
     aprendizajes = obtener_aprendizajes()
@@ -1711,8 +1692,6 @@ def api_cycle_tag_state(postulacion_id: int, tag_name: str):
         "aprendizajes_totales": len(aprendizajes),
         "aprendizajes": aprendizajes,
         "analisis": analisis,
-        "match_score": new_score,
-        "desglose_afinidad": desglose,
         "requisitos": requisitos,
     }
 
@@ -2333,7 +2312,6 @@ async def _radar_pipeline(post: Dict[str, Any]) -> int:
                 pid,
                 dolores_empresa=analisis.get("dolores_empresa", []),
                 requisitos=analisis.get("requisitos", []),
-                match_score=analisis.get("match_score", 0.0),
                 analisis=analisis,
             )
             token = _origen_pipeline.set("linkedin")

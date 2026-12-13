@@ -223,8 +223,7 @@
             <div class="filtros-grupo">
               <label class="label" for="selectOrdenOfertas">Orden</label>
               <select id="selectOrdenOfertas" onchange="ordenarOfertasLista(this.value)" class="select editor-orden">
-                <option value="match_desc" selected>Mayor afinidad</option>
-                <option value="fecha_desc">Más recientes</option>
+                <option value="fecha_desc" selected>Más recientes</option>
                 <option value="fecha_asc">Más antiguas</option>
               </select>
             </div>
@@ -355,11 +354,6 @@
             </span>
           </div>
           <div class="row">
-            <div id="wrapperScoreMatch" class="row">
-              <span class="xs muted">Afinidad</span>
-              <span id="scoreText" class="score">0%</span>
-              <span id="scoreVerdictBadge" class="xs muted">Pendiente</span>
-            </div>
             <button type="button" id="btnRecalcularTags" onclick="recalcularCVConTags()" class="btn btn-sm" title="Recalcular el CV respetando los requisitos marcados">
               <svg class="ico ico-sm" aria-hidden="true"><use href="/static/iconos.svg#sliders-horizontal"></use></svg> Actualizar el CV con esta selección
             </button>
@@ -367,8 +361,6 @@
         </div>
 
         <div class="editor-scroll">
-          <div class="editor-barra-afinidad"><div id="scoreBar" style="width: 0%"></div></div>
-          <div id="caminoAl100Container"></div>
 
           <div id="viewCentralMatriz" class="stack">
             <p class="small secondary">Requisitos detectados en la oferta. Tocá uno para cambiar su estado:</p>
@@ -459,10 +451,6 @@
               <span id="auditVerdict" class="chip">PENDIENTE</span>
             </div>
             <p class="small secondary">Lectura de la IA sobre responsabilidades, capacidades y experiencia transferible.</p>
-            <div class="row editor-entre editor-dato">
-              <span class="secondary">Afinidad transferible</span>
-              <span id="auditAfinidadScore" class="score">--%</span>
-            </div>
           </div>
 
           <div class="editor-caja">
@@ -472,7 +460,7 @@
               </h3>
               <span class="xs muted">Reglas verificables</span>
             </div>
-            <p class="small secondary">Puntaje orientativo de legibilidad, estructura y cobertura. No se promedia con la afinidad.</p>
+            <p class="small secondary">Puntaje orientativo de legibilidad, estructura y cobertura.</p>
             <div class="grid-2 editor-kpis">
               <div class="editor-dato">
                 <div class="xs muted">Puntaje ATS</div>

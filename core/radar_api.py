@@ -51,7 +51,6 @@ from core import acceso_remoto, auditoria_envio, database, descartes, prioridade
 from core.prioridades import texto_capturado
 from core.aprendizajes import _clave as clave_requisito, registrar_aprendizaje
 from core.descartes import motivos_descarte
-from core.strategist import calculate_match_score_with_breakdown
 from core.bridge import CUOTA, sondear_cuota
 from core.cv_guardas import FORMATOS_CV
 from core.mailer import load_gmail_config
@@ -298,17 +297,15 @@ def _recalcular_descarte(analisis: dict, texto_oferta: str, *, manual: bool = Fa
 
 
 def _recalcular_y_persistir_post(post: Dict[str, Any], *, updated_at_esperado: Optional[str] = None) -> bool:
-    """Recalcula score, desglose y descarte de un post; persiste cambios y sincroniza su postulación vinculada."""
+    """Recalcula el descarte de un post; persiste cambios y sincroniza su postulación vinculada."""
     analisis = post.get("analisis")
     if not isinstance(analisis, dict):
         return False
     reqs = analisis.get("requisitos")
     if not isinstance(reqs, list):
         return False
-
-    score, desglose = calculate_match_score_with_breakdown(reqs)
-    analisis["match_score"] = score
-    analisis["desglose_afinidad"] = desglose
+    analisis.pop("match_score", None)
+    analisis.pop("desglose_afinidad", None)
 
     sello_previo = dict((post.get("analisis") or {}).get("no_apto") or {})
     desde_previo = sello_previo.get("desde")
@@ -369,22 +366,16 @@ def _recalcular_y_persistir_post(post: Dict[str, Any], *, updated_at_esperado: O
                                 p_r.pop(campo, None)
                         cambio = True
             if cambio:
-                p_score, p_desglose = calculate_match_score_with_breakdown(p_reqs)
                 p_analisis = postulacion.get("analisis") if isinstance(postulacion.get("analisis"), dict) else {}
-                p_analisis["match_score"] = p_score
-                p_analisis["desglose_afinidad"] = p_desglose
+                p_analisis.pop("match_score", None)
+                p_analisis.pop("desglose_afinidad", None)
                 p_analisis["requisitos"] = p_reqs
-                database.update_postulacion(
-                    postulacion_id,
-                    requisitos=p_reqs,
-                    match_score=p_score,
-                    analisis=p_analisis,
-                )
+                database.update_postulacion(postulacion_id, requisitos=p_reqs, analisis=p_analisis)
     return True
 
 
 def _resumen_requisito(r: Dict[str, Any], tiene_no_apto: bool) -> Dict[str, Any]:
-    """Lo que la tarjeta necesita de un requisito (desglose de afinidad y sello «no apto»). Sin la
+    """Lo que la tarjeta necesita de un requisito (conteo de requisitos y sello «no apto»). Sin la
     justificación ni la categoría (pesan la mayor parte de la lista y solo las usa el detalle) y sin las
     marcas en falso: ausente vale lo mismo."""
     item: Dict[str, Any] = {"estado": r.get("estado")}
@@ -567,12 +558,10 @@ def _analisis_lista(analisis: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "puesto": analisis.get("puesto") or "",
         "empresa": analisis.get("empresa") or "",
-        # Score de afinidad del análisis de la oferta (el mismo de Postulaciones); None sin analizar
-        "match_score": analisis.get("match_score"),
         "no_apto": analisis.get("no_apto"),
         "condicion_ubicacion": analisis.get("condicion_ubicacion") or "",
         "analizado": bool(analisis),
-        # Solo estado y marcas de cada requisito: alcanza para el desglose de la afinidad en la tarjeta
+        # Solo estado y marcas de cada requisito: alcanza para el conteo de la tarjeta
         "requisitos_estado": [
             _resumen_requisito(r, bool(analisis.get("no_apto")))
             for r in (analisis.get("requisitos") if isinstance(analisis.get("requisitos"), list) else [])

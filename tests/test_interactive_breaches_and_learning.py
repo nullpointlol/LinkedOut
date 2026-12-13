@@ -165,8 +165,7 @@ def test_endpoint_cycle_tag_updates_matriz_oferta_and_returns_match_score(monkey
     assert data["ok"] is True
     assert data["anterior_estado"] == "BRECHA_REAL"
     assert data["nuevo_estado"] == "TRANSFERIBLE"
-    assert "match_score" in data
-    assert isinstance(data["match_score"], (int, float))
+    assert "match_score" not in data
     assert "matriz_oferta" in data["analisis"]
     herramientas = data["analisis"]["matriz_oferta"].get("herramientas", [])
     docker_item = next((item for item in herramientas if item["nombre"].lower() == "docker"), None)

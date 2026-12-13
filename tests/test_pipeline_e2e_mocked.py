@@ -79,6 +79,5 @@ async def test_pipeline_e2e_mocked(monkeypatch):
     res = get_postulacion(post_id)
     assert res is not None
     assert res["status"] == "READY"
-    assert res["match_score"] == 92.0
     assert "Tech Mock Corp" in res["empresa"]
     assert "SAM ORTEGA" in res["cv_markdown"]  # CV desde el maestro del candidato inventado

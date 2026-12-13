@@ -26,13 +26,13 @@ IDS = ["tabBtn-ofertas", "tabBtn-vacante", "tabBtn-tags", "tabBtn-cv", "panel-of
        "btnIrLinkPostulacion", "inputContactoRecruiter", "inputNotasSeguimiento", "fechaPostulacionDisplay",
        "labelGuardadoLifecycle", "btnGuardarLifecycle", "listaDolores", "btnModoVacanteLimpio", "btnModoVacanteCrudo",
        "btnToggleTextoOferta", "labelToggleTexto", "iconToggleTexto", "ofertaContenido", "subpanel-tags",
-       "badgeAprendizajesHeader", "cantAprendizajesHeader", "wrapperScoreMatch", "scoreText", "scoreVerdictBadge",
-       "btnRecalcularTags", "scoreBar", "caminoAl100Container", "viewCentralMatriz", "contenedorMatrizOferta",
+       "badgeAprendizajesHeader", "cantAprendizajesHeader",
+       "btnRecalcularTags", "viewCentralMatriz", "contenedorMatrizOferta",
        "viewCentralAfinidad", "filter-TODOS", "filter-MATCH_DIRECTO", "filter-TRANSFERIBLE", "filter-BRECHA_REAL",
        "filter-RESPONSABILIDAD", "filter-REQUISITO_EXCLUYENTE", "filter-REQUISITO_DESEABLE", "contenedorTags",
        "panel-cv", "rightTab-cv", "rightTab-audit", "cv-actions", "badgeModoFallback", "btnDescargarDocx",
        "btnDescargarPdf", "btnFormatoCv", "btnFormatoCvTexto", "subtab-cv", "cvCharCount", "cvContent", "subtab-audit",
-       "auditRemediationBox", "btnCorregirCV", "auditFindingsList", "auditVerdict", "auditAfinidadScore",
+       "auditRemediationBox", "btnCorregirCV", "auditFindingsList", "auditVerdict",
        "atsScoreValue", "aiScoreValue", "auditDeductionsContainer", "auditDeductionsTotal", "auditDeductionsList",
        "keywordCoveragePct", "keywordCoverageTags", "auditDetectedAI"]
 

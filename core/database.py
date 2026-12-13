@@ -227,7 +227,7 @@ def list_postulaciones(
     query = "SELECT * FROM postulaciones"
     if conditions:
         query += " WHERE " + " AND ".join(conditions)
-    query += " ORDER BY match_score DESC, id DESC"
+    query += " ORDER BY id DESC"
 
     conn = get_db_connection(target_db_path)
     rows = conn.execute(query, params).fetchall()
@@ -316,20 +316,14 @@ def toggle_tag(postulacion_id: int, tag_index: int, db_path: Optional[Path] = No
     current_approved = requisitos[tag_index].get("approved", False)
     requisitos[tag_index]["approved"] = not current_approved
 
-    from core.strategist import calculate_match_score_with_breakdown
-    new_score, desglose = calculate_match_score_with_breakdown(requisitos)
-
     analisis = postulacion.get("analisis") or {}
     if isinstance(analisis, dict):
-        analisis["match_score"] = new_score
-        analisis["desglose_afinidad"] = desglose
         analisis["requisitos"] = requisitos
 
     update_postulacion(
         postulacion_id,
         db_path,
         requisitos=requisitos,
-        match_score=new_score,
         analisis=analisis
     )
 

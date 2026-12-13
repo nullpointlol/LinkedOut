@@ -99,16 +99,6 @@ def test_redactor_no_enfatiza_requisitos_logisticos():
     assert 'and not es_requisito_logistico(r.get("nombre", ""))' in writer
 
 
-def test_requisitos_de_postulacion_no_suman_afinidad():
-    """Caso real (#1372, 91 caracteres): «Residencia…» y «Envío de CV con pretensiones…» en match daban 100%."""
-    from core.strategist import calculate_match_score
-    solo_logistica = [{"nombre": "Residencia en Argentina o Uruguay", "estado": "MATCH_DIRECTO"},
-                      {"nombre": "Envío de CV con pretensiones salariales", "estado": "MATCH_DIRECTO"}]
-    assert calculate_match_score(solo_logistica) == 0.0
-    con_rol = solo_logistica + [{"nombre": "Gestión de incidentes", "estado": "BRECHA_REAL"}]
-    assert calculate_match_score(con_rol) == 0.0
-
-
 @pytest.mark.asyncio
 async def test_links_escritos_en_el_texto_se_leen(monkeypatch):
     import server

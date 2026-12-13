@@ -1308,14 +1308,14 @@ const solo = T.resumenAfinidad(rep(1, { estado: 'MATCH_DIRECTO' }));
 console.log(JSON.stringify({ mixto, uno, mitad, solo }));
 """)
     assert out["mixto"]["texto"] == "6 ✓ · 27 aprendidos · 0 faltan"  # §8: «brecha» → «falta»
-    assert out["mixto"]["titulo"] == ("Afinidad calculada sobre 33 requisitos: 6 los cumplís por tu experiencia, "
+    assert out["mixto"]["titulo"] == ("33 requisitos: 6 los cumplís por tu experiencia, "
                                       "27 porque los marcaste como aprendidos")
     assert out["mixto"]["mayormenteAprendido"] is True
     assert out["uno"]["texto"] == "1 ✓ · 1 aprendido · 1 falta"
     assert out["uno"]["titulo"].endswith(", 1 todavía sin cubrir")
     assert out["mitad"]["mayormenteAprendido"] is False  # justo la mitad no alcanza: tiene que ser más de la mitad
     assert out["solo"]["texto"] == "1 ✓ · 0 faltan"
-    assert out["solo"]["titulo"].startswith("Afinidad calculada sobre 1 requisito: ")
+    assert out["solo"]["titulo"].startswith("1 requisito: ")
 
 
 @requiere_node
