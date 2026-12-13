@@ -10,7 +10,7 @@ from core.afinidad_reglas import aplicar_reglas, cargar_base_candidato
 from core.aprendizajes import aplicar_aprendizajes_a_requisitos
 from core.competencias import para_prompt as competencias_para_prompt
 from core.bridge import AntigravityBridge, radar_agy_cwd
-from core.descartes import cargar_restricciones, cumple_limite_edad, escrita_en_ingles, marcar_deseables, motivos_descarte
+from core.descartes import cargar_restricciones, cumple_limite_edad, escrita_en_ingles, motivos_descarte
 from core.expander import CapabilityExpanderAgent
 from core.paths import DATA_DIR
 from core.perfil_areas import anios_por_area_en_cache
@@ -164,7 +164,6 @@ Responde ÚNICAMENTE un objeto JSON válido con las claves:
                             t["tipo"] = "REQUISITO_DESEABLE"
                         else:
                             t["tipo"] = "REQUISITO_EXCLUYENTE"
-                marcar_deseables(tags)
                 # Lo que el usuario ya confirmó en otra oferta no vuelve a aparecer como brecha
                 aplicar_aprendizajes_a_requisitos(tags)
                 areas = anios_por_area_en_cache()
