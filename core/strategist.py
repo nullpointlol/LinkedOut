@@ -116,14 +116,16 @@ Responde ÚNICAMENTE un objeto JSON válido con las claves:
 - "empresa": str
 - "puesto": str (si el post publica varias búsquedas, la que mejor encaja con el candidato)
 - "otras_busquedas": list[str] (los otros puestos del mismo post; vacía si es uno solo)
+- "puestos_con_link": list[{{"puesto": str, "link": str}}] (si el post publica varias búsquedas y cada una tiene su propio link, todas, con el link copiado tal cual del post; vacía si es una sola o si no tienen link propio)
 - "dolores_empresa": list[str]
 - "ubicacion": {{"pais": str|null, "provincia": str|null, "localidad": str|null, "modalidad": "presencial"|"hibrida"|"remota"|null}} (dónde se trabaja según la oferta; la provincia normalizada, p. ej. «Zona Norte, Córdoba» → provincia Córdoba)
-- "requisitos": list[{{"nombre": str, "tipo": "RESPONSABILIDAD"|"REQUISITO_EXCLUYENTE"|"REQUISITO_DESEABLE", "estado": "MATCH_DIRECTO"|"TRANSFERIBLE"|"BRECHA_REAL", "justificacion": str, "equivalencia": str|null, "approved": bool, "fuente": "cv"|"competencias"|null, "implicito": "idioma"|"ubicacion"|"modalidad"|null}}]
+- "requisitos": list[{{"nombre": str, "tipo": "RESPONSABILIDAD"|"REQUISITO_EXCLUYENTE"|"REQUISITO_DESEABLE", "estado": "MATCH_DIRECTO"|"TRANSFERIBLE"|"BRECHA_REAL", "justificacion": str, "equivalencia": str|null, "approved": bool, "fuente": "cv"|"competencias"|null, "implicito": "idioma"|"ubicacion"|"modalidad"|null, "idioma_hablado": bool|null}}]
 - "fuente": de dónde sale la evidencia de un MATCH_DIRECTO o TRANSFERIBLE (la EXPERIENCIA REAL o las COMPETENCIAS); la justificación la cita. Sin evidencia en ninguna de las dos, BRECHA_REAL y fuente null.
 - Cada requisito suma "texto": str (cita literal), "eliminatorio": bool; "categoria_descarte" solo cuando eliminatorio es true, según la regla de restricciones.
 - DESEABLES: lo que la oferta presenta como deseable, plus, «suma puntos», valorable, ideal o no excluyente es REQUISITO_DESEABLE. Se evalúa igual (MATCH_DIRECTO, TRANSFERIBLE o BRECHA_REAL), pero es informativo: no cuenta para la afinidad ni descarta.
 - EXPERIENCIA EN UN ROL («experiencia como líder de soporte»): TRANSFERIBLE si la EXPERIENCIA REAL o las COMPETENCIAS muestran esas funciones aunque sin ese título; BRECHA_REAL solo si no hay ninguna.
-- VARIAS BÚSQUEDAS EN UN POST: analizá solo la que mejor encaja con el candidato; sus requisitos son los de esa búsqueda, nunca los de las otras.
+- VARIAS BÚSQUEDAS EN UN POST: analizá solo la que mejor encaja con el candidato; sus requisitos son los de esa búsqueda, nunca los de las otras. Si cada búsqueda tiene su propio link, listalas todas en "puestos_con_link": se analizan por separado.
+- IDIOMA HABLADO: en cada requisito de idioma (explícito o implícito), "idioma_hablado" es true si el puesto exige conversar en ese idioma (con clientes, equipos o usuarios; llamadas, reuniones, entrevistas o atención; o lo pide conversacional, fluido, bilingüe o nativo), diga el nivel que diga: «inglés avanzado para comunicarse con clientes» es true. Es false si alcanza con leerlo o escribirlo (documentación, inglés técnico, lectura). En los demás requisitos, null.
 - REQUISITOS IMPLÍCITOS, siempre aunque la oferta no los escriba: el idioma de trabajo (el que pida la oferta o, si no pide ninguno, el idioma en que está escrita), comparado con los idiomas del candidato; y la ubicación y la modalidad cuando el texto las indique. Van con "implicito" y tipo REQUISITO_EXCLUYENTE; "texto" cita la frase de la oferta que lo muestra. Si la oferta ya los escribe, ese requisito lleva "implicito" y no se repite.
 """
         causa = ""

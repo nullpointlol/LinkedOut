@@ -622,6 +622,27 @@ def insert_post_manual(
     return post_id
 
 
+def desglosar_post(post_id: int, puestos: Sequence[Tuple[str, str]], db_path: Optional[Path] = None) -> List[int]:
+    """Una oferta nueva por cada puesto de una multioferta, con su link (se lee al analizarla). Hereda autor,
+    contacto, fecha, fuente y prioridad. Devuelve los ids creados (un desglose repetido no duplica)."""
+    padre = get_post(post_id, db_path=db_path)
+    if not padre:
+        return []
+    ids = []
+    for i, (puesto, link) in enumerate(puestos, 1):
+        hijo = insert_post_if_new({
+            "urn": f"{padre['urn']}#puesto-{i}", "url": padre.get("url") or "", "autor": padre.get("autor") or "",
+            "cargo_autor": padre.get("cargo_autor") or "", "texto": f"{puesto}\n{link}",
+            "fecha_rel": padre.get("fecha_rel") or "", "emails": padre.get("emails") or [], "links": [link],
+            "whatsapp": padre.get("whatsapp") or [], "post_url": padre.get("post_url") or "",
+        }, query=padre.get("query") or "", fuente=padre.get("fuente") or "busqueda", db_path=db_path)
+        if hijo is not None:
+            if padre.get("prioridad"):
+                update_post(hijo, prioridad=padre["prioridad"], db_path=db_path)
+            ids.append(hijo)
+    return ids
+
+
 def post_manual_existente(
     texto: str, post_url: str = "", db_path: Optional[Path] = None,
 ) -> Optional[int]:

@@ -125,6 +125,19 @@ def ingles_conversacional(texto: str) -> bool:
 
 
 
+def exige_ingles_hablado(req: dict, cita: str, analisis: dict) -> bool:
+    """Si el requisito exige hablar inglés. Decide el LLM («idioma_hablado»: interpreta el uso, no el nivel); las
+    palabras clave quedan solo para análisis previos a ese campo. Una oferta escrita en inglés lo exige siempre."""
+    texto = _normalizar(f"{req['nombre']}. {cita}")
+    implicito_en_ingles = (req.get("implicito") == "idioma" and _INGLES.search(_normalizar(req["nombre"]))
+                           and analisis.get("escrita_en_ingles"))
+    if isinstance(req.get("idioma_hablado"), bool):
+        return bool(_INGLES.search(texto) and req["idioma_hablado"]) or bool(implicito_en_ingles)
+    return ingles_conversacional(texto) or bool(
+        req.get("implicito") == "idioma" and _INGLES.search(_normalizar(req["nombre"]))
+        and (analisis.get("escrita_en_ingles") or not _NIVEL_DECLARADO.search(texto)))
+
+
 _VIAJES = re.compile(r"\b(?:viaj(?:ar|es?|ando)|trasladarse al interior)\b")
 _REUBICACION = re.compile(r"\b(?:reubic\w*|mud(?:arse|anza)|radicarse)\b")
 MAX_LOCALIDADES = 200
@@ -319,10 +332,7 @@ def motivos_descarte(analisis: dict, restricciones: dict) -> list[dict]:
         if (restricciones.get("ingles_avanzado_exigido") is False and req.get("eliminatorio_usuario") is not False
                 and req.get("tipo") == "REQUISITO_EXCLUYENTE" and isinstance(req.get("nombre"), str)):
             cita = req.get("texto") if isinstance(req.get("texto"), str) else req["nombre"]
-            # Una oferta escrita en inglés lo pide aunque no lo nombre (requisito implícito de idioma)
-            if ingles_conversacional(f"{req['nombre']}. {cita}") or (
-                    req.get("implicito") == "idioma" and _INGLES.search(_normalizar(req["nombre"]))
-                    and (analisis.get("escrita_en_ingles") or not _NIVEL_DECLARADO.search(_normalizar(f"{req['nombre']}. {cita}")))):
+            if exige_ingles_hablado(req, cita, analisis):
                 if (req["nombre"], "IDIOMA") not in vistos:
                     vistos.add((req["nombre"], "IDIOMA"))
                     motivos.append({"requisito": req["nombre"], "categoria": "IDIOMA", "texto": cita})

@@ -269,6 +269,22 @@ BACKOFF_SMTP_TEMPORAL = (30, 120, 300)
 _FMT_FECHA = "%Y-%m-%d %H:%M:%S"
 
 
+
+def puestos_de_multioferta(analisis: Dict[str, Any], post: Dict[str, Any]) -> List[Tuple[str, str]]:
+    """Los puestos con link propio que el LLM vio en el post. Solo valen links escritos en el post (nunca uno
+    inventado) y distintos entre sí."""
+    texto = post.get("texto") or ""
+    propios = set(post.get("links") or [])
+    puestos, vistos = [], set()
+    for item in analisis.get("puestos_con_link") or []:
+        if not isinstance(item, dict):
+            continue
+        puesto, link = str(item.get("puesto") or "").strip(), str(item.get("link") or "").strip()
+        if puesto and link.startswith("https://") and (link in propios or link in texto) and link not in vistos:
+            vistos.add(link)
+            puestos.append((puesto[:150], link))
+    return puestos
+
 class AprobacionInvalidadaError(Exception):
     """El contenido cambió antes de entregar el mensaje: requiere otra revisión."""
 
@@ -2003,6 +2019,16 @@ class RadarLoop:
                 error="no es una oferta",
             )
             await self._emitir_post(post_id)
+            return
+
+        puestos = puestos_de_multioferta(analisis, radar_store.get_post(post_id) or post)
+        if len(puestos) >= 2:
+            hijos = radar_store.desglosar_post(post_id, puestos)
+            radar_store.update_post(post_id, analisis=analisis, estado="IGNORADA", prioridad=0, intentos=0,
+                                    error=f"Multioferta: desglosada en {len(puestos)} ofertas")
+            await self._emitir_post(post_id)
+            for hijo in hijos:
+                await self._emitir_post(hijo)
             return
 
         # En inglés y sin señal de que acepte candidatos de Argentina: no apta (la carga manual queda marcada)
