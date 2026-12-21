@@ -193,6 +193,18 @@ class LinkedInHarvester:
                 self._close_sync()
             raise
 
+    async def _leer(self, fn: Callable[..., Any], *args: Any) -> Any:
+        """`fn` con Edge abierto. Si el usuario lo cerró, se relanza minimizado y se repite una vez: cerrar
+        la ventana no hace fallar la lectura."""
+        await self.open()
+        try:
+            return await self._run(fn, *args)
+        except Exception as exc:
+            if not _is_target_closed(exc):
+                raise
+        await self.open()
+        return await self._run(fn, *args)
+
     # ------------------------------------------------------------------
     # API async
     # ------------------------------------------------------------------
@@ -212,8 +224,7 @@ class LinkedInHarvester:
 
         Con `conocidos` (urns ya leídos) deja de scrollear tras `paciencia` lecturas seguidas sin
         nada nuevo."""
-        await self.open()
-        return await self._run(
+        return await self._leer(
             self._scroll_and_parse, build_search_url(query, orden=orden), max_posts, max_scrolls,
             conocidos, paciencia,
         )
@@ -223,8 +234,7 @@ class LinkedInHarvester:
         conocidos: Optional[AbstractSet[str]] = None,
     ) -> HarvestResult:
         """Lee el feed de inicio del usuario (mismo ritmo y mismas reglas que `harvest`)."""
-        await self.open()
-        return await self._run(
+        return await self._leer(
             self._scroll_and_parse, FEED_URL, max_posts, max_scrolls, conocidos, _PACIENCIA_FEED
         )
 
@@ -234,13 +244,11 @@ class LinkedInHarvester:
         mismo hilo que la cosecha: nunca usan la pestaña a la vez."""
         if not post_url.startswith("https://www.linkedin.com/"):
             return None
-        await self.open()
-        return await self._run(self._recapturar_sync, post_url)
+        return await self._leer(self._recapturar_sync, post_url)
 
     async def check_logged_in(self) -> bool:
         """Navega al feed y verifica que la URL resultante no sea de login/checkpoint."""
-        await self.open()
-        return await self._run(self._check_logged_in_sync)
+        return await self._leer(self._check_logged_in_sync)
 
     async def show(self) -> None:
         """Restaura y trae al frente la ventana (para que el usuario inicie sesión)."""
@@ -249,12 +257,14 @@ class LinkedInHarvester:
 
     async def dump_debug(self, target_dir: Path) -> None:
         """Guarda `screenshot.png` y `page.html` de la página actual."""
-        await self.open()
+        # Sin Edge abierto no hay nada que capturar: relanzarlo solo deja una ventana about:blank
+        if not self._opened:
+            return
         await self._run(self._dump_debug_sync, Path(target_dir))
 
     async def en_pestana(self, fn: Callable[[Any], Any]) -> Any:
         """`fn(pestaña)` en una pestaña nueva de esta ventana, que se cierra al terminar; la ventana queda."""
-        return await self._run(self._en_pestana_sync, fn)
+        return await self._leer(self._en_pestana_sync, fn)
 
     def _en_pestana_sync(self, fn: Callable[[Any], Any]) -> Any:
         self._open_sync()

@@ -264,3 +264,37 @@ def test_link_por_menu_que_no_abre_dos_veces_desiste():
 def test_link_por_menu_copia_que_no_es_url_se_descarta():
     """Si lo copiado no es una URL https, no se usa."""
     assert _harvester()._link_por_menu(_PaginaMenu(copiado="texto suelto"), "urn:li:card:abc") == ""
+
+
+@pytest.mark.asyncio
+async def test_edge_cerrado_por_el_usuario_se_relanza_y_la_lectura_sigue():
+    h = _harvester()
+    h._opened = True
+    aperturas, intentos = [], []
+    TargetClosedError = type("TargetClosedError", (Exception,), {})
+
+    def abrir():
+        aperturas.append(1)
+        h._opened = True
+
+    def leer():
+        intentos.append(1)
+        if len(intentos) == 1:
+            raise TargetClosedError("Target page, context or browser has been closed")
+        return "ok"
+
+    h._open_sync = abrir
+    h._close_sync = lambda: setattr(h, "_opened", False)
+    try:
+        assert await h._leer(leer) == "ok"
+        assert len(intentos) == 2 and len(aperturas) == 1
+    finally:
+        h._executor = None
+
+
+@pytest.mark.asyncio
+async def test_captura_sin_edge_abierto_no_lo_relanza(tmp_path):
+    h = _harvester()
+    h._open_sync = mock.Mock()
+    await h.dump_debug(tmp_path)
+    h._open_sync.assert_not_called()

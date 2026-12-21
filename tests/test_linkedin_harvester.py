@@ -531,11 +531,8 @@ async def test_target_closed_error_heals_and_next_call_relaunches(tmp_path):
                 raise RuntimeError("Target page, context or browser has been closed")
 
             h._page.goto = roto
-            with pytest.raises(RuntimeError):
-                await h.harvest("x")
+            r = await h.harvest("x", max_posts=1)  # relanza solo y la lectura sigue
             assert api.pws[0].stopped is True
-            assert h._opened is False and h._context is None
-            r = await h.harvest("x", max_posts=1)  # relanza solo
             assert len(api.pws) == 2 and isinstance(r, HarvestResult)
         finally:
             await h.close()

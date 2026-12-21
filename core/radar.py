@@ -1445,6 +1445,11 @@ class RadarLoop:
                 if not await self._esperar_login(harvester):
                     raise _Detenido()
                 # Sesión recuperada: se repite la consulta, que quedó a medias
+        except _Detenido:
+            raise
+        except Exception:
+            motivo_fin = "error"  # una falla no es un pedido de login
+            raise
         finally:
             self._ultimo_motivo_fin = motivo_fin
             self._ultimo_parseados = parseados
