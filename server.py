@@ -2764,6 +2764,7 @@ def _build_radar_loop() -> RadarLoop:
     )
     # Links y avisos se leen en pestañas de la ventana de LinkedIn, no en un Edge aparte
     navegador_portales.usar_anfitrion(radar.ventana_de_lectura)
+    navegador_portales.usar_ventana_linkedin(radar.ventana_secundaria)
     return radar
 
 

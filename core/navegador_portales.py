@@ -156,6 +156,37 @@ _LECTOR: Optional[LectorPortales] = None
 _ANFITRION: Optional[Callable[[], Any]] = None
 
 
+# La ventana de la cuenta secundaria (la registra el Radar): los avisos de LinkedIn se leen con sesión y solo con ella
+_VENTANA_LINKEDIN: Optional[Callable[[], Any]] = None
+_JS_AVISO_LINKEDIN = """() => {
+  const t = (s) => { const e = document.querySelector(s); return e ? e.innerText.trim() : ''; };
+  const titulo = t('h1');
+  const detalle = t('#job-details') || t('.jobs-description__content') || t('.jobs-description');
+  return {titulo, contenido: [titulo, t('.job-details-jobs-unified-top-card__company-name'), detalle].filter(Boolean).join('\\n')};
+}"""
+
+
+def usar_ventana_linkedin(proveedor: Optional[Callable[[], Any]]) -> None:
+    global _VENTANA_LINKEDIN
+    _VENTANA_LINKEDIN = proveedor
+
+
+def _aviso_en(pagina: Any, url: str, plazo_ms: int) -> Dict[str, str]:
+    from core.linkedin_parser import is_login_or_checkpoint_url
+    LectorPortales._cargar_en(pagina, url, plazo_ms, "#job-details, .jobs-description")
+    if is_login_or_checkpoint_url(pagina.url):
+        raise ErrorPortal("la cuenta secundaria no tiene la sesión iniciada")
+    return dict(pagina.evaluate(_JS_AVISO_LINKEDIN) or {})
+
+
+async def aviso_linkedin(url: str, plazo_s: int) -> Dict[str, str]:
+    """Título y texto de un aviso de LinkedIn (jobs/view), leído en una pestaña de la cuenta secundaria."""
+    ventana = _VENTANA_LINKEDIN() if _VENTANA_LINKEDIN is not None else None
+    if ventana is None:
+        raise ErrorPortal("los avisos de LinkedIn se leen con la cuenta secundaria, que no tiene la sesión iniciada")
+    return await ventana.en_pestana(lambda p: _aviso_en(p, url, plazo_s * 1000))
+
+
 def usar_anfitrion(proveedor: Optional[Callable[[], Any]]) -> None:
     global _ANFITRION
     _ANFITRION = proveedor

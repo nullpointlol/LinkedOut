@@ -521,12 +521,38 @@ async def _leer_con_navegador(url: str, timeout: int) -> Dict[str, Any]:
     return oferta
 
 
+_RE_MURO_LINKEDIN = re.compile(r"Agree & Join LinkedIn|Join LinkedIn|Unite a LinkedIn|Únete a LinkedIn", re.IGNORECASE)
+_RE_AVISO_LINKEDIN = re.compile(r"^https://(?:[\w-]+\.)?linkedin\.com/jobs/view/(\d+)", re.IGNORECASE)
+
+
+async def _leer_aviso_linkedin(id_aviso: str, url: str, timeout: int) -> Dict[str, Any]:
+    """Sin sesión LinkedIn muestra el registro en vez del aviso: se lee con la cuenta secundaria."""
+    from core import navegador_portales
+    aviso = await navegador_portales.aviso_linkedin(f"https://www.linkedin.com/jobs/view/{id_aviso}/", timeout * 2)
+    contenido = (aviso.get("contenido") or "").strip()
+    if not _RE_LETRA.search(contenido):
+        raise RuntimeError("el aviso de LinkedIn no tiene texto")
+    return {"titulo": aviso.get("titulo") or "", "empresa": "", "contenido": contenido, "url": url, "imagenes": []}
+
+
 async def scrape_job_url(url: str, timeout: int = 15) -> Dict[str, Any]:
     """Ingesta asíncrona de una URL web y extracción automática de la vacante."""
     if not url.startswith(("http://", "https://")):
         url = f"https://{url}"
 
     try:
+        aviso = _RE_AVISO_LINKEDIN.match(url_de_lectura(url))
+        if aviso:
+            # Primero sin sesión (a veces LinkedIn lo muestra); si da el registro o falla, con la secundaria
+            try:
+                oferta = extract_job_from_html(
+                    await asyncio.to_thread(_fetch_url_sync, url_de_lectura(url), timeout), url=url)
+                if _RE_LETRA.search(oferta.get("contenido") or "") and not _RE_MURO_LINKEDIN.search(
+                        oferta.get("contenido") or ""):
+                    return oferta
+            except Exception:  # noqa: BLE001 — se intenta con la sesión de la secundaria
+                pass
+            return await _leer_aviso_linkedin(aviso.group(1), url, timeout)
         try:
             oferta = extract_job_from_html(await asyncio.to_thread(_fetch_url_sync, url_de_lectura(url), timeout),
                                            url=url)

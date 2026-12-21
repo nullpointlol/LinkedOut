@@ -1302,6 +1302,13 @@ class RadarLoop:
                 return harvester if hasattr(harvester, "en_pestana") else None
         return None
 
+    def ventana_secundaria(self) -> Any:
+        """La ventana de la cuenta secundaria, si tiene sesión: la única que lee avisos de LinkedIn."""
+        if radar_store.CUENTA_SECUNDARIA not in self.cuentas():
+            return None
+        harvester = self._harvester_de(radar_store.CUENTA_SECUNDARIA)
+        return harvester if hasattr(harvester, "en_pestana") else None
+
     # ------------------------------------------------------------------
     # Cuentas de LinkedIn
     # ------------------------------------------------------------------
