@@ -18,6 +18,9 @@ class _Ventana:
             def wait_for_selector(self_, *a, **k):
                 pass
 
+            def wait_for_function(self_, *a, **k):
+                pass
+
             def title(self_):
                 return "Aviso"
 
@@ -25,7 +28,7 @@ class _Ventana:
                 return "Consultor SAP CO"
 
             def evaluate(self_, _):
-                return {"titulo": "Consultor SAP CO", "contenido": "Consultor SAP CO\nRequisitos: SAP CO"}
+                return {"titulo": "(2) Consultor SAP CO | Acme | LinkedIn", "contenido": "Consultor SAP CO\nRequisitos: SAP CO"}
         return fn(_Pagina())
 
 
@@ -47,6 +50,7 @@ async def test_aviso_de_linkedin_se_lee_con_la_secundaria(ventana):
     oferta = await scraper.scrape_job_url("https://www.linkedin.com/jobs/view/123/?trackingId=x&isJobSearch=false")
     assert ventana.urls == ["https://www.linkedin.com/jobs/view/123/"]
     assert oferta["contenido"].startswith("Consultor SAP CO") and "error" not in oferta
+    assert (oferta["titulo"], oferta["empresa"]) == ("Consultor SAP CO", "Acme")
 
 
 @pytest.mark.asyncio

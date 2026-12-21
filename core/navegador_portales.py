@@ -158,12 +158,14 @@ _ANFITRION: Optional[Callable[[], Any]] = None
 
 # La ventana de la cuenta secundaria (la registra el Radar): los avisos de LinkedIn se leen con sesión y solo con ella
 _VENTANA_LINKEDIN: Optional[Callable[[], Any]] = None
+# El aviso no tiene clases estables: se toma el texto de <main> hasta los avisos sugeridos o el pie
 _JS_AVISO_LINKEDIN = """() => {
-  const t = (s) => { const e = document.querySelector(s); return e ? e.innerText.trim() : ''; };
-  const titulo = t('h1');
-  const detalle = t('#job-details') || t('.jobs-description__content') || t('.jobs-description');
-  return {titulo, contenido: [titulo, t('.job-details-jobs-unified-top-card__company-name'), detalle].filter(Boolean).join('\\n')};
+  const main = document.querySelector('main');
+  const texto = main ? main.innerText : '';
+  const fin = texto.search(/\\n(?:Establecer una alerta para empleos similares|Set alert for similar jobs|Acerca de la empresa|About the company|Más empleos|More jobs|¿Estás buscando candidatos\\?|Looking for talent\\?)\\n/);
+  return {titulo: document.title, contenido: (fin > 0 ? texto.slice(0, fin) : texto).trim()};
 }"""
+_JS_AVISO_CARGADO = "() => /Acerca del empleo|About the job/.test((document.querySelector('main') || {}).innerText || '')"
 
 
 def usar_ventana_linkedin(proveedor: Optional[Callable[[], Any]]) -> None:
@@ -173,9 +175,13 @@ def usar_ventana_linkedin(proveedor: Optional[Callable[[], Any]]) -> None:
 
 def _aviso_en(pagina: Any, url: str, plazo_ms: int) -> Dict[str, str]:
     from core.linkedin_parser import is_login_or_checkpoint_url
-    LectorPortales._cargar_en(pagina, url, plazo_ms, "#job-details, .jobs-description")
+    LectorPortales._cargar_en(pagina, url, plazo_ms, "main")
     if is_login_or_checkpoint_url(pagina.url):
         raise ErrorPortal("la cuenta secundaria no tiene la sesión iniciada")
+    try:
+        pagina.wait_for_function(_JS_AVISO_CARGADO, timeout=plazo_ms)
+    except Exception:  # noqa: BLE001 — se usa lo que haya cargado
+        pass
     return dict(pagina.evaluate(_JS_AVISO_LINKEDIN) or {})
 
 

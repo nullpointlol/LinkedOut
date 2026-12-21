@@ -532,7 +532,10 @@ async def _leer_aviso_linkedin(id_aviso: str, url: str, timeout: int) -> Dict[st
     contenido = (aviso.get("contenido") or "").strip()
     if not _RE_LETRA.search(contenido):
         raise RuntimeError("el aviso de LinkedIn no tiene texto")
-    return {"titulo": aviso.get("titulo") or "", "empresa": "", "contenido": contenido, "url": url, "imagenes": []}
+    # El título de la pestaña es «(avisos) Puesto | Empresa | LinkedIn»
+    partes = re.sub(r"^\(\d+\)\s*", "", aviso.get("titulo") or "").split(" | ")
+    return {"titulo": partes[0].strip(), "empresa": partes[1].strip() if len(partes) > 2 else "",
+            "contenido": contenido, "url": url, "imagenes": []}
 
 
 async def scrape_job_url(url: str, timeout: int = 15) -> Dict[str, Any]:
