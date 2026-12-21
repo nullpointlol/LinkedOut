@@ -89,12 +89,16 @@ class LectorPortales:
         from core.linkedin_harvester import cierre_limpio
         cierre_limpio(self._perfil)
         self._pw = sync_playwright().start()
-        self._contexto = self._pw.chromium.launch_persistent_context(
-            user_data_dir=str(self._perfil), channel="msedge", headless=False, chromium_sandbox=True,
-            args=["--start-minimized", "--hide-crash-restore-bubble"], no_viewport=True)
-        self._pagina = self._contexto.pages[0] if self._contexto.pages else self._contexto.new_page()
-        from core.linkedin_harvester import maximizada_y_minimizada
-        maximizada_y_minimizada(self._contexto, self._pagina)
+        from core import ventanas_edge
+        with ventanas_edge.abrir_minimizada() as vigia:
+            self._contexto = self._pw.chromium.launch_persistent_context(
+                user_data_dir=str(self._perfil), channel="msedge", headless=False, chromium_sandbox=True,
+                args=["--start-minimized", "--hide-crash-restore-bubble", *ventanas_edge.FUERA_DE_PANTALLA],
+                no_viewport=True)
+            self._pagina = self._contexto.pages[0] if self._contexto.pages else self._contexto.new_page()
+        if not vigia.minimizo:
+            from core.linkedin_harvester import maximizada_y_minimizada
+            maximizada_y_minimizada(self._contexto, self._pagina)
 
     @staticmethod
     def _cargar_en(pagina: Any, url: str, plazo_ms: int, selector: Optional[str] = None,

@@ -27,6 +27,7 @@ from core.linkedin_parser import (
     parse_posts_html,
 )
 from core.paths import DATA_DIR
+from core import ventanas_edge
 from bs4 import BeautifulSoup
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -268,7 +269,8 @@ class LinkedInHarvester:
 
     def _en_pestana_sync(self, fn: Callable[[Any], Any]) -> Any:
         self._open_sync()
-        pestana = self._context.new_page()
+        with ventanas_edge.abrir_minimizada():
+            pestana = self._context.new_page()
         try:
             return fn(pestana)
         finally:
@@ -314,19 +316,22 @@ class LinkedInHarvester:
         pw = context = None
         try:
             pw = sync_playwright().start()
-            context = pw.chromium.launch_persistent_context(
-                user_data_dir=str(self._profile_dir),
-                channel="msedge",
-                headless=False,
-                # Sin esto Playwright desactiva el sandbox y Edge muestra el aviso amarillo de flag no soportado.
-                chromium_sandbox=True,
-                args=["--start-minimized", "--hide-crash-restore-bubble"],
-                no_viewport=True,  # la página ocupa la ventana maximizada
-            )
-            context.add_init_script(_SCRIPT_COPIA)
-            context.on("close", lambda *_a, ctx=context: self._on_context_closed(ctx))
-            page = context.pages[0] if context.pages else context.new_page()
-            maximizada_y_minimizada(context, page)
+            # Al relanzarse (el usuario cerró Edge) la ventana no aparece al frente ni roba el foco
+            with ventanas_edge.abrir_minimizada() as vigia:
+                context = pw.chromium.launch_persistent_context(
+                    user_data_dir=str(self._profile_dir),
+                    channel="msedge",
+                    headless=False,
+                    # Sin esto Playwright desactiva el sandbox y Edge muestra el aviso amarillo de flag no soportado.
+                    chromium_sandbox=True,
+                    args=["--start-minimized", "--hide-crash-restore-bubble", *ventanas_edge.FUERA_DE_PANTALLA],
+                    no_viewport=True,  # la página ocupa la ventana maximizada
+                )
+                context.add_init_script(_SCRIPT_COPIA)
+                context.on("close", lambda *_a, ctx=context: self._on_context_closed(ctx))
+                page = context.pages[0] if context.pages else context.new_page()
+            if not vigia.minimizo:
+                maximizada_y_minimizada(context, page)
         except Exception:
             if context is not None:
                 try:
@@ -357,7 +362,11 @@ class LinkedInHarvester:
         if page is not None and not page.is_closed():
             return page
         pages = [p for p in self._context.pages if not p.is_closed()]
-        self._page = pages[0] if pages else self._context.new_page()
+        if pages:
+            self._page = pages[0]
+        else:
+            with ventanas_edge.abrir_minimizada():
+                self._page = self._context.new_page()
         return self._page
 
     def _scroll_and_parse(
