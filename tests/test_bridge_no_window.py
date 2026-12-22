@@ -13,29 +13,6 @@ def test_create_no_window_flag_value():
         assert CREATE_NO_WINDOW == 0
 
 
-def test_get_model_info_uses_no_window_and_caches():
-    """get_model_info debe llamar a subprocess.run con creationflags y cachear el resultado."""
-    bridge = AntigravityBridge()
-    AntigravityBridge._cached_available_models = None
-
-    mock_res = MagicMock()
-    mock_res.returncode = 0
-    mock_res.stdout = "gemini-4-hydrogen-high\ngpt-oss-120b-medium\n"
-
-    with patch("subprocess.run", return_value=mock_res) as mock_run:
-        info1 = bridge.get_model_info()
-        assert "gemini-4-hydrogen-high" in info1["available_models"]
-
-        if sys.platform == "win32":
-            _, kwargs = mock_run.call_args
-            assert kwargs.get("creationflags") == 0x08000000
-
-        # Segunda llamada: debe usar caché en memoria y NO llamar nuevamente a subprocess.run
-        info2 = bridge.get_model_info()
-        assert info2["available_models"] == info1["available_models"]
-        assert mock_run.call_count == 1, "get_model_info no usó la caché de modelos disponibles"
-
-
 @pytest.mark.asyncio
 async def test_run_prompt_uses_create_no_window():
     """run_prompt solicita ejecución sin ventana al creador de procesos propio."""

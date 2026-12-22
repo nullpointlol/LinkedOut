@@ -15,7 +15,7 @@ from unittest.mock import AsyncMock
 import pytest
 from pypdf import PdfReader
 
-from core.auditor import AuditorAgent, TIMEOUT_REMEDIACION_S, scan_anti_ai_writing
+from core.auditor import AuditorAgent, scan_anti_ai_writing, timeout_remediacion
 from core.bridge import AntigravityBridge
 from core.idioma import EN, ES, idioma_de_cv, seccion_canonica
 from core.pdf_generator import compile_markdown_to_pdf
@@ -604,7 +604,7 @@ async def test_diez_casos_estres_con_contador(lente_real, record_property):
         assert kwargs["json_mode"] is True
         assert kwargs["effort"] in ("low", "medium")
         assert kwargs["timeout_seconds"] == (120 if kwargs["effort"] == "low"
-                                               else TIMEOUT_REMEDIACION_S)
+                                               else timeout_remediacion())
     if os.environ.get("INVARIANT_CHECK") == "1":
         # Referencia medida del estado base, no una meta de ahorro del flujo completo.
         assert conteos == [1, 1, 1, 1, 5, 5, 5, 5, 5, 5]

@@ -72,7 +72,6 @@ TIMEOUT_AJUSTE_S = 150
 EFFORT_AJUSTE = "low"
 # La traducción del maestro es una sola vez y larga
 TIMEOUT_TRADUCCION_S = 600
-EFFORT_TRADUCCION = "medium"
 MAESTRO_EN = "experiencia_en.txt"
 # Texto de relleno con el largo máximo del perfil, para reservar su lugar al llenar la página
 PERFIL_RESERVADO = ("texto " * (pautas_cv.LARGO_MAX_PERFIL // 6)).strip()

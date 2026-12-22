@@ -8,6 +8,7 @@ import urllib.request
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from core import ia_config
 from core.linkedin_parser import _es_imagen_feedshare_valida
 
 
@@ -149,7 +150,7 @@ async def leer_imagenes(imagenes: list[str], bridge=None) -> str:
                 bridge = AntigravityBridge()
             resultado = await asyncio.wait_for(
                 bridge.run_prompt(
-                    prompt, json_mode=False, effort="low", cwd=carpeta,
+                    prompt, json_mode=False, effort=ia_config.esfuerzo("analisis"), cwd=carpeta,
                     timeout_seconds=45,
                 ),
                 timeout=45,

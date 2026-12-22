@@ -19,8 +19,7 @@ def test_btn_ver_telemetria_present_as_unified_control():
     """El botón unificado de la derecha debe existir con sus identificadores de modelo y telemetría."""
     content = INDEX_PATH.read_text(encoding="utf-8")
     assert 'id="btnVerTelemetria"' in content
-    assert 'id="labelModeloActivo"' in content
-    assert 'id="labelThinkingTokensBadge"' in content
+    assert 'id="iaProveedor"' in content and 'id="iaModelo"' in content and 'id="iaEtapas"' in content
 
 
 def test_btn_descartar_oferta_present_in_subpanel_header():
@@ -38,15 +37,6 @@ def test_app_js_implements_in_place_discard_logic():
     assert "function resetBotonDescartar" in content
     assert "DELETE" in content
     assert "/api/ofertas/" in content
-
-
-def test_app_js_telemetria_populates_model_selector():
-    """abrirModalTelemetria y actualizarTelemetriaModelo deben operar sin depender del select viejo."""
-    content = APP_JS_PATH.read_text(encoding="utf-8")
-    assert "function abrirModalTelemetria" in content
-    assert "function cambiarModelo" in content
-    # Comprobar que cambiarModelo hace POST a /api/model-config
-    assert "/api/model-config" in content
 
 
 def test_dark_mode_palette_applied():
@@ -71,4 +61,3 @@ def test_app_js_syntax_is_valid():
     if node_bin:
         res = subprocess.run([node_bin, "-c", str(APP_JS_PATH)], capture_output=True, text=True)
         assert res.returncode == 0, f"Error de sintaxis en static/app.js:\n{res.stderr}"
-

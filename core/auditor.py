@@ -5,6 +5,7 @@ import logging
 import re
 from copy import deepcopy
 from typing import Dict, Any, List, Tuple, Optional
+from core import ia_config
 from core.bridge import AntigravityBridge
 from core.prompts_evaluacion import (
     REVISION_SENALES_IA_PROMPT,
@@ -435,9 +436,11 @@ def aplicar_reescrituras(texto: str, senales: List[Dict[str, str]]) -> Tuple[str
 
 # La remediación edita líneas puntuales de un CV que ya escribió el Redactor (High): con Low se
 # degradaba el texto entero
-EFFORT_REMEDIACION = "medium"
 TIMEOUT_POR_EFFORT = {"low": 180, "medium": 420, "high": 600}
-TIMEOUT_REMEDIACION_S = TIMEOUT_POR_EFFORT[EFFORT_REMEDIACION]
+
+
+def timeout_remediacion() -> int:
+    return TIMEOUT_POR_EFFORT.get(ia_config.esfuerzo("cv"), 900)
 # Orden de admisión estable; cada destino puede consumir a lo sumo max_attempts.
 _ORDEN_DESTINOS = ("HABILIDADES", "PERFIL", "EXPERIENCIA", "EDUCACION", "IDIOMAS", "pitch")
 
@@ -1340,8 +1343,8 @@ Devolvé un objeto JSON con:
             resultado = await self.bridge.run_prompt(
                 prompt,
                 json_mode=True,
-                effort=EFFORT_REMEDIACION,
-                timeout_seconds=TIMEOUT_REMEDIACION_S,
+                effort=ia_config.esfuerzo("cv"),
+                timeout_seconds=timeout_remediacion(),
             )
         except Exception as exc:
             logger.warning("[Auditor] Falló la remediación de %s (intento 1): %s", secciones_str, exc)

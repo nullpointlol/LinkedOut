@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from core import ia_config
 from core import candidato_datos, perfil_areas, profile_parser
 from core.bridge import AntigravityBridge, radar_agy_cwd
 from core.completitud import problemas_puesto
@@ -215,9 +216,10 @@ async def decidir_titulo(postulacion: dict, *, experiencia: str | None = None,
         + json.dumps({"aviso": oferta, "roles_reales": cercanos}, ensure_ascii=False)
     )
     try:
-        selector = bridge if bridge is not None else AntigravityBridge(effort="medium")
+        esfuerzo = ia_config.esfuerzo("cv")
+        selector = bridge if bridge is not None else AntigravityBridge(effort=esfuerzo)
         with radar_agy_cwd() as cwd:
-            respuesta = await selector.run_prompt(prompt, json_mode=True, timeout_seconds=240, effort="medium", cwd=cwd)
+            respuesta = await selector.run_prompt(prompt, json_mode=True, timeout_seconds=240, effort=esfuerzo, cwd=cwd)
         elegido = respuesta.get("puesto") if isinstance(respuesta, dict) else None
         if isinstance(elegido, str):
             titulo = next((r for r in cercanos if _normalizar_texto(r) == _normalizar_texto(elegido)), "")

@@ -40,7 +40,7 @@
     <div class="topbar-acciones">
       <!-- «Instalar app»: lo pone pwa.js solo en la PC, si el navegador ofrece instalarla -->
       <span id="pwaInstalar" hidden></span>
-      <!-- Ajustes: modelo de IA y su nivel de razonamiento (el panel se rediseña en la E4) -->
+      <!-- Ajustes: proveedor y modelo de IA, y el razonamiento de cada etapa -->
       <div id="contenedorSelectorModelo" class="rel">
         <button type="button" id="btnVerTelemetria" class="btn btn-ghost btn-icon rel" onclick="toggleAjustesMenu()" aria-label="Ajustes" aria-haspopup="true" aria-expanded="false" aria-controls="dropdownTelemetria" title="Ajustes">
           <svg class="ico" aria-hidden="true"><use href="/static/iconos.svg#settings"></use></svg><span id="indicadorPulsoModelo" class="pulso" aria-hidden="true"></span>
@@ -56,60 +56,18 @@
             <span class="xs muted">Modelo de IA</span>
           </div>
 
-          <div class="ajustes-caja ajustes-activo">
-            <span id="labelModeloActivo" class="ajustes-mono ajustes-cortar">gemini-4-hydrogen-high</span>
-            <span id="labelThinkingTokensBadge" class="chip">high</span>
+          <!-- Proveedor, su modelo y el razonamiento de cada etapa (/api/ia; app.js: cargarAjustesIa) -->
+          <div class="ajustes-fila">
+            <div id="iaProveedor" class="seg" role="group" aria-label="Proveedor de IA"></div>
+            <span id="iaInstalado" class="chip"></span>
           </div>
-
+          <div class="ajustes-grilla">
+            <label for="iaModelo" class="muted">Modelo</label>
+            <select id="iaModelo" class="select select-sm"></select>
+          </div>
           <div class="ajustes-bloque">
-            <div class="ajustes-fila">
-              <span class="ajustes-sub">Modelos disponibles</span>
-              <span class="xs muted">Un clic para elegir</span>
-            </div>
-            <div id="telemetriaModelosLista" class="ajustes-modelos">
-              <p class="ajustes-vacio">Cargando modelos...</p>
-            </div>
-          </div>
-
-          <div class="ajustes-caja ajustes-datos">
-            <div class="ajustes-fila">
-              <span class="muted">Modelo activo</span>
-              <span id="telemetriaModeloNombre" class="ajustes-mono ajustes-cortar">gemini-4-hydrogen-high</span>
-            </div>
-            <div class="ajustes-fila">
-              <span class="muted">Nivel de razonamiento</span>
-              <span id="telemetriaEffort" class="ajustes-mono">high</span>
-            </div>
-            <div class="ajustes-fila">
-              <span class="muted">Conexión con la IA</span>
-              <span id="telemetriaCliEstado" class="chip chip-ok">Conectado</span>
-            </div>
-            <div class="ajustes-fila">
-              <span class="muted">Ruta del programa</span>
-              <span id="telemetriaCliRuta" class="ajustes-mono ajustes-cortar muted">...</span>
-            </div>
-          </div>
-
-          <div class="ajustes-bloque">
-            <span class="ajustes-sub">Última consulta a la IA</span>
-            <div class="ajustes-kpis">
-              <div class="ajustes-caja">
-                <div class="xs muted">Tokens de razonamiento</div>
-                <div id="telemetriaThinkingTokens" class="ajustes-mono">--</div>
-              </div>
-              <div class="ajustes-caja">
-                <div class="xs muted">Tokens totales</div>
-                <div id="telemetriaTotalTokens" class="ajustes-mono">--</div>
-              </div>
-              <div class="ajustes-caja">
-                <div class="xs muted">Duración</div>
-                <div id="telemetriaDuracion" class="ajustes-mono">-- s</div>
-              </div>
-              <div class="ajustes-caja">
-                <div class="xs muted">ID de sesión</div>
-                <div id="telemetriaConvoId" class="ajustes-mono ajustes-cortar muted">--</div>
-              </div>
-            </div>
+            <span class="ajustes-sub">Razonamiento por etapa</span>
+            <div id="iaEtapas" class="ajustes-grilla"></div>
           </div>
         </div>
       </div>

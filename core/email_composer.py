@@ -7,6 +7,7 @@ import unicodedata
 from typing import Any, Dict, Optional, Tuple
 
 from core import candidato_datos
+from core import ia_config
 from core.bridge import AntigravityBridge, radar_agy_cwd
 from core.idioma import EN, ES, _FRECUENTES, idioma_cv_de_oferta
 from core.profile_parser import load_candidate_profile, load_voz_email
@@ -40,10 +41,6 @@ MAX_ASUNTO_CHARS = 200
 # agy.exe recibe el prompt como argumento de línea de comandos (límite de CreateProcess ~32.767);
 # el composer se mantiene muy por debajo.
 MAX_PROMPT_CHARS = 20000
-# Razonamiento del email: Low (objetivo CV y mail en 3 min). Medido en el dev con los posts 9453 y 9141: con
-# Medium una sola llamada tardó 168 s (a 12 s del timeout); con Low, 7,5 a 17 s, el mismo control aprobó y el texto
-# quedó comparable. Volver a "medium" es cambiar solo esta constante.
-EFFORT_EMAIL = "low"
 TIMEOUT_EMAIL_S = 180
 
 _PHONE_RE = re.compile(r"\+\d[\d \-()]{5,25}\d")
@@ -965,7 +962,7 @@ async def compose_email(
     bridge = bridge or AntigravityBridge()
     # El prompt incluye el post de terceros: agy corre en un directorio vacío, nunca en el repo
     respuesta = await _pedir_con_tono(bridge, prompt, "body", build_email_signature(profile), MAX_PALABRAS_EMAIL,
-                                      effort=EFFORT_EMAIL, timeout_seconds=TIMEOUT_EMAIL_S,
+                                      effort=ia_config.esfuerzo("mail"), timeout_seconds=TIMEOUT_EMAIL_S,
                                       fijas=fijas, idioma=idioma, asunto_literal=_asunto_exigido(post),
                                       evidencia=evidencia, requisitos=requisitos, excluir=excluir)
     if not isinstance(respuesta, dict):

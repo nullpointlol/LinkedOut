@@ -1,7 +1,7 @@
 // LinkedOut — lógica del frontend (modo oscuro, tres paneles)
 let listaOfertasMemoria = [];
 let ofertaActual = null;
-let telemetriaData = null;
+let iaAjustes = null;  // /api/ia: proveedor, modelos y razonamiento por etapa
 let currentMobileTab = 'ofertas';
 let currentRightTab = 'cv';
 let currentModalTab = 'manual';
@@ -90,7 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
   cargarOfertas();
   cargarAprendizajes();
   conectarSSE();
-  actualizarTelemetriaModelo();
+  cargarAjustesIa();
 
   // Menú «Ajustes» (modelo de IA): se abre con el botón del engranaje, se cierra con Escape o al hacer clic afuera
   document.addEventListener('keydown', manejarTeclaAjustes);
@@ -215,9 +215,8 @@ function actualizarHUDProgreso(data) {
 
   const modelNameEl = document.getElementById('hudModelName');
   if (modelNameEl) {
-    const modelo = data.model || (telemetriaData ? telemetriaData.configured_model : 'gemini-4-hydrogen-high');
-    const esfuerzo = data.effort || 'high';
-    modelNameEl.textContent = `${modelo} (${esfuerzo})`;
+    const modelo = data.model || nombreModeloIa();
+    modelNameEl.textContent = data.effort ? `${modelo} (${data.effort})` : modelo;
   }
 
   const pct = Math.min(100, Math.max(5, data.percent || (data.phase ? data.phase * 30 : 15)));
@@ -364,7 +363,6 @@ function conectarSSE() {
     completarHUDProgreso(data);
     restaurarBotonRegenerar();
     cargarOfertas(data.id);
-    actualizarTelemetriaModelo();
   });
 
   eventSource.addEventListener('batch_progress', (e) => {
@@ -378,13 +376,12 @@ function conectarSSE() {
     cargarOfertas();
   });
 
-  eventSource.addEventListener('model_changed', (e) => {
+  eventSource.addEventListener('ia_cambiada', (e) => {
     try {
-      const data = JSON.parse(e.data);
-      telemetriaData = data;
-      actualizarTelemetriaModelo();
+      iaAjustes = JSON.parse(e.data);
+      pintarAjustesIa();
     } catch (err) {
-      console.warn('Error procesando model_changed SSE:', err);
+      console.warn('Error procesando ia_cambiada SSE:', err);
     }
   });
 
@@ -1275,8 +1272,8 @@ async function remediarCVAuditoria() {
     agent_title: 'Subagente 3: Auditor Ácido',
     step: 'Regenerando CV con directivas de auditoría vía LLM...',
     detail: 'Subsanando brechas, incorporando keywords aprobadas y puliendo el documento...',
-    model: (telemetriaData && telemetriaData.configured_model) || 'gemini-4-hydrogen-high',
-    effort: 'high'
+    model: nombreModeloIa(),
+    effort: iaAjustes ? iaAjustes.razonamiento.cv : ''
   });
 
   try {
@@ -2195,66 +2192,89 @@ window.ciclarEstadoTag = async function(ofertaId, tagName) {
   }
 };
 
-// Telemetría y Selector Unificado de Modelo AGY CLI
-async function actualizarTelemetriaModelo() {
+// Ajustes de IA: proveedor (Claude o AGY), su modelo y el razonamiento de cada etapa del proceso
+async function cargarAjustesIa() {
   try {
-    const res = await fetch('/api/model-info');
+    const res = await fetch('/api/ia');
     if (!res.ok) return;
-    const data = await res.json();
-    telemetriaData = data;
-
-    const labelModelo = document.getElementById('labelModeloActivo');
-    const badgeTokens = document.getElementById('labelThinkingTokensBadge');
-    const indicador = document.getElementById('indicadorPulsoModelo');
-
-    if (labelModelo) {
-      labelModelo.textContent = data.display_name || data.configured_model || 'Gemini 3.8 Flash (High)';
-    }
-
-    if (indicador) {
-      indicador.dataset.estado = data.cli_available ? 'ok' : 'sin-ia';
-    }
-
-    if (badgeTokens) {
-      if (data.last_telemetry && data.last_telemetry.thinking_tokens) {
-        const tokens = data.last_telemetry.thinking_tokens;
-        const formatted = tokens >= 1000 ? (tokens / 1000).toFixed(1) + 'k' : tokens;
-        badgeTokens.textContent = `${formatted} tokens`;
-      } else if (data.effort) {
-        badgeTokens.textContent = data.effort;
-      }
-    }
+    iaAjustes = await res.json();
+    pintarAjustesIa();
   } catch (err) {
-    console.error('Error actualizando telemetría del modelo:', err);
+    console.error('No se pudieron leer los ajustes de IA:', err);
   }
 }
 
-async function cambiarModelo(nuevoModelo, nuevoEffort = null) {
-  if (!nuevoModelo) return;
+async function guardarAjustesIa(cambios) {
   try {
-    const body = { model: nuevoModelo };
-    if (nuevoEffort) {
-      body.effort = nuevoEffort;
-    }
-    const res = await fetch('/api/model-config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
+    const res = await fetch('/api/ia', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cambios)
     });
-    if (!res.ok) {
-      const err = await res.json();
-      alert('No se pudo cambiar de modelo: ' + (err.detail || 'Error desconocido'));
-      actualizarTelemetriaModelo();
-      return;
-    }
-    await actualizarTelemetriaModelo();
-    // Refrescar datos en el desplegable si está visible
-    const dropdown = document.getElementById('dropdownTelemetria');
-    if (dropdown && !dropdown.classList.contains('hidden')) {
-      poblarDatosTelemetria();
-    }
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Error desconocido');
+    iaAjustes = data;
   } catch (err) {
-    console.error('Error enviando cambio de modelo:', err);
+    alert('No se pudo guardar el ajuste de IA: ' + err.message);
+  }
+  pintarAjustesIa();
+}
+
+function nombreModeloIa() {
+  if (!iaAjustes) return '';
+  const p = iaAjustes.proveedor;
+  return iaAjustes.opciones.modelos[p][iaAjustes.modelo[p]] || iaAjustes.modelo[p];
+}
+
+function selectorIa(id, opciones, valor, alCambiar) {
+  const sel = document.createElement('select');
+  sel.className = 'select select-sm';
+  if (id) sel.id = id;
+  Object.entries(opciones).forEach(([v, texto]) => {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = texto; o.selected = v === valor;
+    sel.appendChild(o);
+  });
+  sel.onchange = () => alCambiar(sel.value);
+  return sel;
+}
+
+function pintarAjustesIa() {
+  if (!iaAjustes) return;
+  const { proveedor, modelo, razonamiento, opciones, instalado } = iaAjustes;
+  const indicador = document.getElementById('indicadorPulsoModelo');
+  if (indicador) indicador.dataset.estado = instalado ? 'ok' : 'sin-ia';
+
+  const prov = document.getElementById('iaProveedor');
+  if (prov) {
+    prov.textContent = '';
+    Object.entries(opciones.proveedores).forEach(([id, nombre]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = nombre;
+      b.setAttribute('aria-pressed', String(id === proveedor));
+      b.onclick = (e) => { e.stopPropagation(); if (id !== proveedor) guardarAjustesIa({ proveedor: id }); };
+      prov.appendChild(b);
+    });
+  }
+  const chip = document.getElementById('iaInstalado');
+  if (chip) {
+    chip.textContent = instalado ? 'Instalado' : 'Sin instalar';
+    chip.className = instalado ? 'chip chip-ok' : 'chip chip-warn';
+  }
+  const selModelo = document.getElementById('iaModelo');
+  if (selModelo) {
+    selModelo.replaceWith(selectorIa('iaModelo', opciones.modelos[proveedor], modelo[proveedor],
+      (v) => guardarAjustesIa({ modelo: { [proveedor]: v } })));
+  }
+  const etapas = document.getElementById('iaEtapas');
+  if (etapas) {
+    etapas.textContent = '';
+    const niveles = Object.fromEntries(opciones.esfuerzos.map((n) => [n, n]));
+    Object.entries(opciones.etapas).forEach(([id, nombre]) => {
+      const etiqueta = document.createElement('label');
+      etiqueta.className = 'muted'; etiqueta.htmlFor = 'iaEtapa-' + id; etiqueta.textContent = nombre;
+      etapas.appendChild(etiqueta);
+      etapas.appendChild(selectorIa('iaEtapa-' + id, niveles, razonamiento[id],
+        (v) => guardarAjustesIa({ razonamiento: { [id]: v } })));
+    });
   }
 }
 
@@ -2263,15 +2283,17 @@ function mostrarDropdownTelemetria() {
   const dropdown = document.getElementById('dropdownTelemetria');
   if (!dropdown) return;
   dropdown.classList.remove('hidden');
+  document.querySelector?.('.topbar')?.classList.add('ajustes-abierto');
   const boton = document.getElementById('btnVerTelemetria');
   if (boton) boton.setAttribute('aria-expanded', 'true');
-  poblarDatosTelemetria();
+  pintarAjustesIa();
 }
 
 function ocultarDropdownTelemetria() {
   const dropdown = document.getElementById('dropdownTelemetria');
   if (!dropdown) return;
   dropdown.classList.add('hidden');
+  document.querySelector?.('.topbar')?.classList.remove('ajustes-abierto');
   const boton = document.getElementById('btnVerTelemetria');
   if (boton) boton.setAttribute('aria-expanded', 'false');
 }
@@ -2309,80 +2331,6 @@ function abrirModalTelemetria() {
 
 function cerrarModalTelemetria() {
   ocultarDropdownTelemetria();
-}
-
-function poblarDatosTelemetria() {
-  if (!telemetriaData) return;
-
-  const modeloNom = document.getElementById('telemetriaModeloNombre');
-  if (modeloNom) modeloNom.textContent = telemetriaData.configured_model || 'gemini-4-hydrogen-high';
-
-  const effortEl = document.getElementById('telemetriaEffort');
-  if (effortEl) effortEl.textContent = telemetriaData.effort || 'high';
-
-  const cliEstado = document.getElementById('telemetriaCliEstado');
-  if (cliEstado) {
-    cliEstado.textContent = telemetriaData.cli_available ? 'Conectado' : 'No detectado (modo alternativo)';
-    cliEstado.className = telemetriaData.cli_available ? 'chip chip-ok' : 'chip chip-warn';
-  }
-
-  const cliRuta = document.getElementById('telemetriaCliRuta');
-  if (cliRuta) cliRuta.textContent = telemetriaData.cli_path || 'No disponible';
-
-  const last = telemetriaData.last_telemetry || (ofertaActual && ofertaActual.telemetry ? ofertaActual.telemetry : null);
-  if (last) {
-    const tt = document.getElementById('telemetriaThinkingTokens');
-    if (tt) tt.textContent = (last.thinking_tokens || 0).toLocaleString();
-    const tot = document.getElementById('telemetriaTotalTokens');
-    if (tot) tot.textContent = (last.total_tokens || 0).toLocaleString();
-    const dur = document.getElementById('telemetriaDuracion');
-    if (dur) dur.textContent = `${(last.duration_seconds || 0).toFixed(2)} s`;
-    const cid = document.getElementById('telemetriaConvoId');
-    if (cid) cid.textContent = last.conversation_id || 'Sesión en esta PC';
-  }
-
-  // Renderizar selector de modelos reales disponibles desde AGY CLI
-  const modelosContainer = document.getElementById('telemetriaModelosLista');
-  if (modelosContainer) {
-    modelosContainer.textContent = '';
-    const list = telemetriaData.models_details || (telemetriaData.available_models || []).map(m => ({ id: m, display_name: m, effort: 'high' }));
-    list.forEach((m) => {
-      const isCurrent = m.id === telemetriaData.configured_model;
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.setAttribute('aria-pressed', isCurrent ? 'true' : 'false');
-      card.className = 'ajustes-modelo';
-      card.onclick = (e) => {
-        e.stopPropagation();
-        cambiarModelo(m.id, m.effort);
-      };
-      const izquierda = document.createElement('div');
-      izquierda.className = 'ajustes-modelo-textos';
-      const nombre = document.createElement('div');
-      nombre.className = 'ajustes-modelo-nombre';
-      nombre.textContent = m.display_name || m.id;
-      const idModelo = document.createElement('div');
-      idModelo.className = 'ajustes-mono ajustes-cortar muted';
-      idModelo.textContent = m.id;
-      izquierda.appendChild(nombre);
-      izquierda.appendChild(idModelo);
-      const derecha = document.createElement('div');
-      derecha.className = 'row';
-      const nivel = document.createElement('span');
-      nivel.className = 'chip';
-      nivel.textContent = m.effort || 'high';
-      derecha.appendChild(nivel);
-      if (isCurrent) {
-        const activo = document.createElement('span');
-        activo.className = 'chip chip-ok';
-        activo.textContent = 'Activo';
-        derecha.appendChild(activo);
-      }
-      card.appendChild(izquierda);
-      card.appendChild(derecha);
-      modelosContainer.appendChild(card);
-    });
-  }
 }
 
 // Control y Operaciones de Ciclo de Vida y Pipeline de Seguimiento (Career Ops)

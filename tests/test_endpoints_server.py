@@ -22,7 +22,6 @@ from core.bridge import AntigravityBridge
 from core.expander import CapabilityExpanderAgent
 from core.radar import RadarLoop
 
-MODELOS = ["gemini-4-hydrogen-high", "gemini-4-hydrogen-medium", "gemini-4-hydrogen-low", "claude-haiku-5-5", "claude-sonnet-5-5"]
 
 CV_SAM = """# SAM ORTEGA
 ANALISTA FUNCIONAL QA
@@ -118,10 +117,6 @@ def entorno(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "scrape_job_url", AsyncMock(side_effect=AssertionError("sin red en los tests")))
     ia = AsyncMock(side_effect=AssertionError("los tests no llaman a la IA real"))
     monkeypatch.setattr(AntigravityBridge, "run_prompt", ia)
-    # Lista de modelos fija: `get_model_info` no ejecuta `agy models`
-    monkeypatch.setattr(AntigravityBridge, "_cached_available_models", list(MODELOS))
-    monkeypatch.setattr(AntigravityBridge, "_cached_models_details",
-                        [{"id": m, "display_name": m, "effort": m.rsplit("-", 1)[1]} for m in MODELOS])
     # El modelo activo es estado de clase: se restaura al terminar
     monkeypatch.setattr(AntigravityBridge, "active_model", AntigravityBridge.active_model)
     monkeypatch.setattr(AntigravityBridge, "active_effort", AntigravityBridge.active_effort)
@@ -418,41 +413,6 @@ def test_exportar_usa_el_cv_sembrado_y_no_escribe_la_base(entorno, monkeypatch, 
 
 
 # ------------------------------------------------------------------ modelo
-
-def test_model_info_refleja_el_modelo_activo_y_no_escribe(entorno, monkeypatch):
-    """GET /api/model-info muestra el modelo activo del bridge y la lista disponible; no toca la base."""
-    monkeypatch.setattr(AntigravityBridge, "active_model", "gemini-4-hydrogen-low")
-    monkeypatch.setattr(AntigravityBridge, "active_effort", "low")
-    antes = foto_base()
-    r = entorno.client.get("/api/model-info")
-    assert r.status_code == 200
-    info = r.json()
-    assert info["configured_model"] == "gemini-4-hydrogen-low"
-    assert info["available_models"] == MODELOS
-    assert foto_base() == antes
-
-
-def test_model_config_sin_modelo_da_422(entorno):
-    """`model` es obligatorio y de texto; el modelo activo no cambia."""
-    activo = AntigravityBridge.active_model
-    for cuerpo in ({}, {"model": None}, {"effort": "low"}):
-        assert entorno.client.post("/api/model-config", json=cuerpo).status_code == 422
-    assert AntigravityBridge.active_model == activo
-
-
-def test_model_config_cambia_el_modelo_activo_y_avisa_por_sse(entorno):
-    """El modelo y el esfuerzo quedan activos para todo el proceso y se emite `model_changed`; la base no cambia."""
-    cola = asyncio.Queue()
-    server.subscribers.append(cola)
-    antes = foto_base()
-    r = entorno.client.post("/api/model-config", json={"model": "gemini-4-hydrogen-medium", "effort": "low"})
-    assert r.status_code == 200, r.text
-    assert AntigravityBridge.active_model == "gemini-4-hydrogen-medium"
-    assert AntigravityBridge.active_effort == "low"
-    mensaje = cola.get_nowait()
-    assert mensaje.startswith("event: model_changed\n") and "gemini-4-hydrogen-medium" in mensaje
-    assert foto_base() == antes
-
 
 # ------------------------------------------------------------------ SSE
 

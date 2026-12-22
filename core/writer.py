@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Dict, Any, Optional, List
 import contextlib
 
+from core import ia_config
 from core.bridge import AntigravityBridge, radar_agy_cwd
 from core.prompts_evaluacion import (
     REGLA_DATOS_DE_TERCEROS, WRITER_PROMPT, WRITER_PROMPT_COMPLETO, delimitar_datos_de_terceros, instrucciones_titulo_cv,
@@ -784,11 +785,12 @@ Devolvé un objeto JSON con:
                 extra = {"cwd": cwd} if cwd else {}
                 try:
                     result = await self.bridge.run_prompt(
-                        prompt, json_mode=True, timeout_seconds=TIMEOUT_REDACTOR_S, **extra)
+                        prompt, json_mode=True, timeout_seconds=TIMEOUT_REDACTOR_S,
+                        effort=ia_config.esfuerzo("cv"), **extra)
                 except TimeoutError:
                     result = await self.bridge.run_prompt(
                         prompt, json_mode=True, timeout_seconds=TIMEOUT_REDACTOR_S,
-                        effort="medium", **extra)
+                        effort=ia_config.esfuerzo("cv"), **extra)
             if isinstance(result, dict) and "cv_markdown" in result:
                 cv_clean = sanitize_cv_formatting(result["cv_markdown"].strip())
                 # Años solo del perfil del candidato y sin requisitos copiados

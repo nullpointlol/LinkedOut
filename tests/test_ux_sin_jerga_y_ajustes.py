@@ -101,8 +101,7 @@ def test_menu_ajustes_contiene_selector_de_modelo_y_effort():
     soup = _soup()
     btn = soup.find("header").find(attrs={"aria-label": "Ajustes"})
     menu = soup.find(id=btn["aria-controls"])
-    for ident in ("telemetriaModelosLista", "telemetriaEffort", "telemetriaModeloNombre",
-                  "labelModeloActivo", "labelThinkingTokensBadge", "telemetriaCliEstado"):
+    for ident in ("iaProveedor", "iaInstalado", "iaModelo", "iaEtapas"):
         el = soup.find(id=ident)
         assert el is not None, f"Falta #{ident}"
         assert menu.find(id=ident) is not None, f"#{ident} debe vivir dentro del menú Ajustes"
@@ -211,14 +210,12 @@ def test_literales_de_texto_de_los_js_sin_terminos_viejos():
 
 
 def test_ajustes_sin_jerga_binario_local_ni_direct_cli():
-    """El menu Ajustes dice «Conectado» y «Sesion en esta PC», sin «Binario Local» ni «Direct CLI»."""
+    """El menú Ajustes no muestra jerga técnica (ruta del programa, ids de sesión)."""
     html = INDEX.read_text(encoding="utf-8")
     js = APP_JS.read_text(encoding="utf-8")
     for ruta, texto in (("index.html", html), ("app.js", js), ("radar.js", RADAR_JS.read_text(encoding="utf-8"))):
         assert "Binario Local" not in texto, ruta
         assert "Direct CLI" not in texto, ruta
         assert "Fallback activo" not in texto, ruta
-    estado = _soup().find(id="telemetriaCliEstado")
-    assert estado is not None and estado.get_text(strip=True) == "Conectado"
-    assert "'Conectado' : 'No detectado (modo alternativo)'" in js
-    assert "|| 'Sesión en esta PC'" in js
+    assert "Ruta del programa" not in html and "ID de sesión" not in html
+    assert "'Instalado' : 'Sin instalar'" in js

@@ -10,15 +10,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, TypedDict
 from urllib.parse import urlparse
 
+from core import ia_config
 from core.bridge import etapa, AntigravityBridge, radar_agy_cwd
 
 logger = logging.getLogger(__name__)
 
 # Posts por llamada: clasificar no necesita el perfil, así que entran muchos más que antes
 MAX_LOTE = 15
-# Clasificar es un filtro: medido con un lote de 15, High tardó 406 s y low 10 s con la misma
-# respuesta. El razonamiento elegido en el portal se usa en el análisis de las ofertas.
-EFFORT_CLASIFICACION = "low"
 # Si igual falla, el radar parte el lote en mitades (no lo reintenta post por post)
 TIMEOUT_TRIAGE_S = 120
 MAX_POST_CHARS = 3000
@@ -405,7 +403,7 @@ async def triage_batch(
 ) -> Dict[int, TriageResult]:
     """Clasifica hasta MAX_LOTE (15) posts en una sola llamada al LLM; devuelve {id_post: TriageResult}.
 
-    Usa el modelo activo del portal con razonamiento `EFFORT_CLASIFICACION` y pide una respuesta
+    Usa el modelo y el razonamiento del primer filtro elegidos en Ajustes y pide una respuesta
     compacta (una fila por post): el tiempo lo dominan el razonamiento y el largo de la respuesta.
 
     Lanza TriageError ante cualquier respuesta malformada o incompleta (nunca descarta posts en silencio).
@@ -416,7 +414,7 @@ async def triage_batch(
         return {}
 
     prompt = build_triage_prompt(posts)
-    effort = EFFORT_CLASIFICACION
+    effort = ia_config.esfuerzo("filtro")
     bridge = bridge or AntigravityBridge(effort=effort)
     try:
         # Texto de terceros: agy corre en un directorio vacío y descartable, nunca en el repo

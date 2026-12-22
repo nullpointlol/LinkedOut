@@ -114,7 +114,7 @@ async def test_header_lista_cerrada_caso_3(formato, perfil):
     assert seleccion.kwargs['cwd']
     assert all(r in redaccion.args[0] for r in CERCANOS)
     assert 'No uses el título del aviso' in redaccion.args[0]
-    assert redaccion.kwargs == dict(json_mode=True, timeout_seconds=600)
+    assert redaccion.kwargs == dict(json_mode=True, timeout_seconds=600, effort='medium')
     invariantes(salida['cv_markdown'], formato)
 
 

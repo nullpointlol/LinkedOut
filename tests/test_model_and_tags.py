@@ -82,33 +82,6 @@ def test_bridge_records_telemetry_on_execution():
         assert bridge.last_telemetry["conversation_id"] == "test-convo-123"
 
 
-def test_bridge_get_model_info_returns_structure():
-    bridge = AntigravityBridge()
-    info = bridge.get_model_info()
-
-    assert "configured_model" in info
-    assert info["configured_model"] == "gemini-4-hydrogen-high"
-    assert info["display_name"] == "Gemini 4 Hydrogen (High)"
-    assert info["effort"] == "high"
-    assert "cli_available" in info
-    assert "available_models" in info
-    assert isinstance(info["available_models"], list)
-    # Si la CLI está instalada, debe listar gemini-4-hydrogen-high
-    if info["cli_available"]:
-        assert "gemini-4-hydrogen-high" in info["available_models"]
-
-
-def test_api_model_info_endpoint():
-    client = TestClient(app)
-    res = client.get("/api/model-info")
-    assert res.status_code == 200
-    data = res.json()
-    assert data["configured_model"] == "gemini-4-hydrogen-high"
-    assert data["effort"] == "high"
-    assert "available_models" in data
-    assert "last_telemetry" in data
-
-
 @pytest.mark.asyncio
 async def test_strategist_extracts_all_types_with_mocked_llm():
     strategist = StrategistAgent()
@@ -136,22 +109,3 @@ async def test_strategist_extracts_all_types_with_mocked_llm():
             assert "tipo" in r
             assert r["tipo"] in ("RESPONSABILIDAD", "REQUISITO_EXCLUYENTE", "REQUISITO_DESEABLE")
             assert "approved" in r
-
-
-def test_html_and_js_contain_telemetry_and_model_elements():
-    from pathlib import Path
-    html_content = Path("static/index.html").read_text(encoding="utf-8")
-    js_content = Path("static/app.js").read_text(encoding="utf-8")
-
-    # Header debe incluir badge y botón para ver telemetría
-    assert "btnVerTelemetria" in html_content
-    assert "labelModeloActivo" in html_content
-    assert "dropdownTelemetria" in html_content or "modalTelemetria" in html_content
-
-    # app.js debe consultar /api/model-info y actualizar telemetría
-    assert "/api/model-info" in js_content
-    assert "actualizarTelemetriaModelo" in js_content
-
-    assert "caminoAl100Container" not in html_content and "camino_al_100" not in js_content
-
-

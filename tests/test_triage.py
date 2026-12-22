@@ -47,7 +47,7 @@ async def test_triage_batch_maps_results_by_id(monkeypatch):
     assert res[7]["es_busqueda_laboral"] is True
     assert calls[0]["json_mode"] is True
     assert calls[0]["timeout_seconds"] == 120
-    assert calls[0]["effort"] == "low"
+    assert calls[0]["effort"] == "medium"
 
 
 @pytest.mark.asyncio
@@ -562,15 +562,14 @@ async def test_foreign_whatsapp_and_links_are_not_argentine_signals(monkeypatch)
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("extra", [{"fuente": "feed"}, {"fuente": "busqueda"}, {"fuente": "busqueda", "prioridad": 1}])
-async def test_classification_always_uses_low_effort_and_short_timeout(monkeypatch, extra):
-    """Clasificar es un filtro: con High el mismo lote tardaba 406 s y con low 10 s (misma respuesta).
-    El razonamiento elegido se usa en el análisis de las ofertas."""
+async def test_classification_uses_the_filter_effort_and_short_timeout(monkeypatch, extra):
+    """El primer filtro usa su razonamiento de Ajustes (medium, medido), no el global."""
     calls = []
     monkeypatch.setattr(AntigravityBridge, "active_effort", "high")
     lote = [dict(_post(1), **extra)]
     _mock_bridge(monkeypatch, {"r": [[1, 1, "AR", "Argentina", "email", "QA", ""]]}, calls)
     await triage_batch(lote)
-    assert calls[0]["effort"] == "low" and calls[0]["timeout_seconds"] == 120
+    assert calls[0]["effort"] == "medium" and calls[0]["timeout_seconds"] == 120
 
 
 

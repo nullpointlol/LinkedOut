@@ -89,7 +89,7 @@ def test_inventario_cubre_las_rutas_que_tenian_el_hueco():
     """Las rutas de la auditoría (S1) existen y entran en el recorrido."""
     vistas = {(m, p) for m, p, _ in _inventario()}
     for esperada in [("POST", "/api/ofertas"), ("POST", "/api/ofertas/url"), ("POST", "/api/ofertas/batch"),
-                     ("DELETE", "/api/ofertas/{postulacion_id}"), ("POST", "/api/model-config"),
+                     ("DELETE", "/api/ofertas/{postulacion_id}"), ("POST", "/api/ia"),
                      ("POST", "/api/ofertas/{postulacion_id}/regenerate"), ("GET", "/api/stream"),
                      ("GET", "/api/ofertas/{postulacion_id}/export/pdf"), ("GET", "/api/candidato/aprendizajes"),
                      ("POST", "/api/candidato/expand/ask"), ("GET", "/api/tickets")]:
@@ -135,7 +135,7 @@ LECTURAS_CON_DATOS = [
     "/api/ofertas", "/api/ofertas/2", "/api/ofertas/2/export/pdf", "/api/ofertas/2/export/docx",
     "/api/candidato/aprendizajes", "/api/candidato/perfil/personales", "/api/candidato/busquedas",
     "/api/candidato/expand", "/api/candidato/anios-por-area",
-    "/api/radar/posts", "/api/radar/status", "/api/tickets", "/api/model-info", "/api/stream",
+    "/api/radar/posts", "/api/radar/status", "/api/tickets", "/api/ia", "/api/stream",
 ]
 
 
@@ -169,7 +169,7 @@ def test_altas_desde_afuera_rechazadas_sin_efecto(como_en_produccion, sin_desper
     assert c.post("/api/ofertas/url", json={"url": "https://example.com/oferta/1"}).status_code == 403
     assert c.post("/api/ofertas/batch", json={"urls": ["https://example.com/oferta/2"]}).status_code == 403
     assert c.delete("/api/ofertas/2").status_code == 403
-    assert c.post("/api/model-config", json={}).status_code == 403
+    assert c.post("/api/ia", json={}).status_code == 403
     assert len(radar_store.list_posts()) == antes
 
 

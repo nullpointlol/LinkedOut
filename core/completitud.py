@@ -15,12 +15,12 @@ import re
 from datetime import date
 from typing import Any, Dict, List, Optional, Tuple
 
+from core import ia_config
 from core.bridge import AntigravityBridge, radar_agy_cwd
 from core.idioma import seccion_canonica
 
 logger = logging.getLogger(__name__)
 
-EFFORT_COMPLETAR = "medium"
 TIMEOUT_COMPLETAR_S = 240
 MAX_TEXTO_CHARS = 12000
 MAX_CONTEXTO_CHARS = 4000
@@ -207,11 +207,11 @@ async def completar(texto: str, *, tipo: str, contexto: str = "",
         tipo=tipo, hallazgos=_lista_hallazgos(campos, contradicciones),
         contexto=(contexto or "(sin datos de la oferta)").replace("</oferta>", "")[:MAX_CONTEXTO_CHARS],
         texto=texto[:MAX_TEXTO_CHARS])
-    bridge = bridge or AntigravityBridge(effort=EFFORT_COMPLETAR)
+    bridge = bridge or AntigravityBridge(effort=ia_config.esfuerzo("cv"))
     try:
         with radar_agy_cwd() as cwd:
             respuesta = await bridge.run_prompt(prompt, json_mode=True, timeout_seconds=TIMEOUT_COMPLETAR_S,
-                                                effort=EFFORT_COMPLETAR, cwd=cwd)
+                                                effort=ia_config.esfuerzo("cv"), cwd=cwd)
     except Exception as e:
         logger.warning(f"[Completitud] No se pudo completar el {tipo}: {e}")
         return texto, []
@@ -255,7 +255,7 @@ async def corregir_puesto(cv: str, *, contexto: str = "",
     motivos = problemas_puesto(actual.replace("**", ""))
     if not motivos:
         return cv, None
-    bridge = bridge or AntigravityBridge(effort=EFFORT_COMPLETAR)
+    bridge = bridge or AntigravityBridge(effort=ia_config.esfuerzo("cv"))
     for _ in range(INTENTOS_PUESTO):
         prompt = PROMPT_PUESTO.format(
             regla=REGLA_PUESTO, motivos="; ".join(motivos), actual=actual,
@@ -264,7 +264,7 @@ async def corregir_puesto(cv: str, *, contexto: str = "",
         try:
             with radar_agy_cwd() as cwd:
                 respuesta = await bridge.run_prompt(prompt, json_mode=True, timeout_seconds=TIMEOUT_COMPLETAR_S,
-                                                    effort=EFFORT_COMPLETAR, cwd=cwd)
+                                                    effort=ia_config.esfuerzo("cv"), cwd=cwd)
         except Exception as e:
             logger.warning(f"[Completitud] No se pudo corregir el puesto objetivo: {e}")
             return cv, None

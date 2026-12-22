@@ -18,6 +18,7 @@ from fastapi.responses import HTMLResponse, FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StrictBool, StrictStr
 
+from core import ia_config
 from core.database import (
     init_db,
     create_postulacion,
@@ -40,7 +41,7 @@ from core.text_normalization import normalizar_guiones, transformar_fragmentos
 from core.docx_generator import compile_markdown_to_docx, generate_cv_filename
 from core.pdf_generator import compile_markdown_to_pdf, generate_cv_pdf_filename, puesto_del_cv
 from core.scraper import OfertaInexistente, scrape_job_url, filter_job_boilerplate
-from core.bridge import etapa, resumen_etapas, AntigravityBridge, MODELOS_CLAUDE_CODE
+from core.bridge import etapa, resumen_etapas, AntigravityBridge
 from core.veredicto import es_solo_veredicto, veredicto_lote
 from core.expander import CapabilityExpanderAgent
 from core.aprendizajes import (
@@ -99,6 +100,7 @@ async def lifespan(app: FastAPI):
     Un fallo del Radar nunca impide que el portal arranque o se cierre.
     """
     tickets.capturar_logs_de_uvicorn()
+    ia_config.aplicar()
     # Vigía: si el event loop se traba más de 10 s, las pilas de todos los hilos quedan en vigia.log
     app.state.vigia = Vigia(DATA_DIR / "vigia.log")
     await app.state.vigia.iniciar()
@@ -861,7 +863,8 @@ async def _run_pipeline_task_impl(postulacion_id: int, url: Optional[str] = None
             target_percent=50,
             start_time=pipeline_start_time,
         ):
-            strategist = StrategistAgent(bridge=AntigravityBridge(effort="low"), effort="low")
+            esfuerzo = ia_config.esfuerzo("analisis")
+            strategist = StrategistAgent(bridge=AntigravityBridge(effort=esfuerzo), effort=esfuerzo)
             analisis = await strategist.analyze_offer(postulacion["contenido_oferta"], **terceros)
             reqs = analisis.get("requisitos", [])
             analisis["matriz_oferta"] = extract_matriz_oferta(reqs)
@@ -1060,7 +1063,7 @@ async def _generar_desde_maestro(postulacion_id: int, analisis: Dict[str, Any]) 
             fuente = maestro
             flujo_traduccion = cv_maestro.FlujoCV(maestro="", personales="", analisis={}, oferta="", titulo="")
             maestro, traducido = await cv_maestro.asegurar_maestro_en(
-                candidato, lambda pedido: flujo_traduccion._ia_agy(pedido, effort=cv_maestro.EFFORT_TRADUCCION,
+                candidato, lambda pedido: flujo_traduccion._ia_agy(pedido, effort=ia_config.esfuerzo("cv"),
                                                                    timeout_s=cv_maestro.TIMEOUT_TRADUCCION_S))
             if traducido:
                 logger.info("[CV] El maestro en inglés se tradujo de nuevo: queda pendiente de aprobación")
@@ -1419,9 +1422,10 @@ class ToggleTagIn(BaseModel):
     tag_index: int
 
 
-class ModelConfigIn(BaseModel):
-    model: str
-    effort: Optional[str] = None
+class IaConfigIn(BaseModel):
+    proveedor: Optional[str] = None
+    modelo: Optional[Dict[str, str]] = None
+    razonamiento: Optional[Dict[str, str]] = None
 
 
 class LifecycleIn(BaseModel):
@@ -1823,48 +1827,30 @@ def api_delete_aprendizaje(clave: str):
         raise HTTPException(status_code=e.status_code, detail=e.detail) from e
 
 
-@app.get("/api/model-info", dependencies=_GUARDA)
-def api_get_model_info():
-    """Retorna información y evidencia real del modelo de Antigravity configurado y activo."""
-    bridge = AntigravityBridge()
-    return bridge.get_model_info()
+def _ia_estado() -> Dict[str, Any]:
+    """Lo que muestra Ajustes: la elección del usuario, las opciones y si el programa del proveedor está."""
+    config = ia_config.cargar()
+    programa = (AntigravityBridge._ruta_claude() if config["proveedor"] == ia_config.CLAUDE
+                else AntigravityBridge().agy_path)
+    return {**config, "instalado": bool(programa),
+            "opciones": {"proveedores": ia_config.PROVEEDORES, "modelos": ia_config.MODELOS,
+                         "etapas": ia_config.ETAPAS, "esfuerzos": list(ia_config.ESFUERZOS)}}
 
 
-@app.post("/api/model-config", dependencies=_GUARDA)
-async def api_set_model_config(payload: ModelConfigIn):
-    """Actualiza dinámicamente el modelo y nivel de razonamiento activo en el sistema."""
-    bridge = AntigravityBridge()
-    info = bridge.get_model_info()
-    available = info.get("available_models", [])
+@app.get("/api/ia", dependencies=_GUARDA)
+def api_ia():
+    return _ia_estado()
 
-    requested = payload.model.strip()
-    valid_options = set(available + [
-        "gemini-4-hydrogen-high",
-        "gemini-4-hydrogen-medium",
-        "gemini-4-hydrogen-low",
-        "claude-sonnet-4-6",
-        "claude-opus-4-6-thinking",
-        "gpt-oss-120b-medium",
-        *MODELOS_CLAUDE_CODE,
-    ])
 
-    if requested not in valid_options:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Modelo no soportado: '{requested}'. Opciones válidas: {', '.join(sorted(valid_options))}"
-        )
-
-    bridge.set_active_model(requested, effort=payload.effort)
-    new_info = bridge.get_model_info()
-
-    await broadcast_event("model_changed", new_info)
-
-    return {
-        "status": "MODEL_UPDATED",
-        "model": new_info["configured_model"],
-        "display_name": new_info["display_name"],
-        "effort": new_info["effort"],
-    }
+@app.post("/api/ia", dependencies=_GUARDA)
+async def api_ia_cambiar(payload: IaConfigIn):
+    try:
+        ia_config.guardar(payload.model_dump(exclude_none=True))
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    estado = _ia_estado()
+    await broadcast_event("ia_cambiada", estado)
+    return estado
 
 
 @app.post("/api/ofertas/{postulacion_id}/toggle-tag", dependencies=_GUARDA)
@@ -2125,7 +2111,6 @@ MAX_LINKS_ANALISIS = 2
 MAX_CHARS_POST_CORTO = 400
 # Con razonamiento High el Estratega tarda 140-170 s por oferta: el timeout por defecto (180 s) la cortaba
 TIMEOUT_ANALISIS_S = 420
-EFFORT_ANALISIS = "low"
 MAX_CHARS_POR_LINK = 2500
 _AVISO_LINK_EXTERNO = "not on LinkedIn"
 _RE_URL_EXTERNA = re.compile(r"https://(?![\w.-]*linkedin\.com)(?!lnkd\.in)[^\s\"'<>]+")
@@ -2235,8 +2220,8 @@ async def _radar_analyze(post: Dict[str, Any]) -> Dict[str, Any]:
     if "links_leidos" not in post:
         post = await _radar_preparar_analisis(post)
     texto = post.get("texto") or ""
-    # Match y score: razonamiento Medium (el High queda para el CV, que solo se escribe sobre el umbral)
-    strategist = StrategistAgent(bridge=AntigravityBridge(effort=EFFORT_ANALISIS), effort=EFFORT_ANALISIS)
+    esfuerzo = ia_config.esfuerzo("analisis")
+    strategist = StrategistAgent(bridge=AntigravityBridge(effort=esfuerzo), effort=esfuerzo)
     with etapa("analisis") as medida:
         analisis = await strategist.analyze_offer(texto, datos_de_terceros=True, timeout_seconds=TIMEOUT_ANALISIS_S)
     if not isinstance(analisis, dict):
@@ -3068,8 +3053,8 @@ async def _corregir_auditoria(post_id: int, postulacion: dict, reporte: dict) ->
     flujo = await _flujo_del_maestro(postulacion, cv, _auditor_correccion())
     try:
         nuevo, cambiadas = await correccion_auditoria.corregir(
-            cv, reporte, claves, lambda pedido: flujo._ia_agy(pedido, effort=auditoria_cv.EFFORT_REMEDIACION,
-                                                             timeout_s=auditoria_cv.TIMEOUT_REMEDIACION_S))
+            cv, reporte, claves, lambda pedido: flujo._ia_agy(pedido, effort=ia_config.esfuerzo("cv"),
+                                                             timeout_s=auditoria_cv.timeout_remediacion()))
     except correccion_auditoria.SinCorreccion as exc:
         raise HTTPException(status_code=409, detail=f"{exc}: usá Regenerar o Enviar igual")
     # Las que la auditoría no marcó ya estaban aprobadas; las marcadas se vuelven a juzgar

@@ -59,15 +59,15 @@ async def test_limite_de_uso_de_claude_es_falta_de_cuota(monkeypatch, mensaje):
         await AntigravityBridge(model="claude-haiku-5-5")._ejecutar_prompt("x")
 
 
-def test_los_modelos_de_claude_se_ofrecen_y_se_aceptan(monkeypatch):
+def test_los_modelos_de_claude_se_ofrecen_y_se_aceptan(monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
+    import core.paths
     import server
+    monkeypatch.setattr(core.paths, "DATA_DIR", tmp_path)
     monkeypatch.setattr(AntigravityBridge, "active_model", AntigravityBridge.active_model)
-    monkeypatch.setattr(AntigravityBridge, "active_effort", AntigravityBridge.active_effort)
-    info = AntigravityBridge().get_model_info()
-    assert "claude-haiku-5-5" in info["available_models"]
-    r = TestClient(server.app).post("/api/model-config", json={"model": "claude-haiku-5-5", "effort": "high"})
-    assert r.status_code == 200 and r.json()["display_name"] == "Claude Haiku 5.5"
+    r = TestClient(server.app).post("/api/ia", json={"modelo": {"claude": "claude-haiku-5-5"}})
+    assert r.status_code == 200 and "claude-haiku-5-5" in r.json()["opciones"]["modelos"]["claude"]
+    assert AntigravityBridge.active_model == "claude-haiku-5-5"
 
 
 @pytest.mark.asyncio

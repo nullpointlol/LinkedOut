@@ -7,11 +7,11 @@ from typing import Any, Dict, List, Optional
 from core.bridge import AntigravityBridge, radar_agy_cwd
 from core import candidato_datos
 from core.competencias import para_prompt as competencias_para_prompt
+from core import ia_config
 from core.descartes import cargar_restricciones
 from core.prompts_evaluacion import REGLA_DATOS_DE_TERCEROS, delimitar_datos_de_terceros
 
 MAX_LOTE = 15
-EFFORT_VEREDICTO = "low"
 TIMEOUT_VEREDICTO_S = 300
 MAX_CHARS_OFERTA = 1800
 VEREDICTOS = ("si", "quizas", "no", "revisar")
@@ -73,13 +73,14 @@ async def veredicto_lote(posts: List[Dict[str, Any]], experiencia: str,
         raise ValueError(f"El lote admite como máximo {MAX_LOTE} posts")
     if not posts:
         return {}
-    bridge = bridge or AntigravityBridge(effort=EFFORT_VEREDICTO)
+    esfuerzo = ia_config.esfuerzo("analisis")
+    bridge = bridge or AntigravityBridge(effort=esfuerzo)
     prompt = armar_prompt(posts, experiencia, cargar_restricciones(), candidato_datos.roles(),
                           competencias_para_prompt(con_fuente=False))
     try:
         with radar_agy_cwd() as cwd:
             respuesta = await bridge.run_prompt(prompt, json_mode=True, timeout_seconds=TIMEOUT_VEREDICTO_S,
-                                                effort=EFFORT_VEREDICTO, cwd=cwd)
+                                                effort=esfuerzo, cwd=cwd)
     except Exception as e:
         raise VeredictoError(f"Falló la llamada al modelo: {e}") from e
     filas = respuesta.get("r") if isinstance(respuesta, dict) else respuesta

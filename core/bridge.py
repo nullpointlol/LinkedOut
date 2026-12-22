@@ -711,8 +711,6 @@ class AntigravityBridge:
 
     active_model: str = DEFAULT_MODEL
     active_effort: str = "medium"
-    _cached_available_models: Optional[List[str]] = None
-    _cached_models_details: Optional[List[Dict[str, str]]] = None
 
     def __init__(
         self,
@@ -797,10 +795,10 @@ class AntigravityBridge:
         if es_claude_code(m):
             return m, (eff if eff in ESFUERZOS_CLAUDE else None)
 
-        # Modelos con el esfuerzo en el nombre (gemini-4-hydrogen-high): el CLI rechaza además --effort
-        familia = _RE_SUFIJO_ESFUERZO.sub("", m)
-        if familia != m and m.lower().startswith("gemini"):
-            return f"{familia}-{eff}", None
+        # Modelos con el esfuerzo en el nombre (gemini-helium-low): el CLI rechaza además --effort. La familia
+        # sola (gemini-helium, como la elige Ajustes) recibe el esfuerzo de la etapa
+        if m.lower().startswith("gemini"):
+            return f"{_RE_SUFIJO_ESFUERZO.sub('', m)}-{eff}", None
 
         # Modelos que no soportan --effort en el CLI agy
         if any(no_effort in m.lower() for no_effort in ("claude", "opus", "sonnet")):
@@ -889,85 +887,6 @@ class AntigravityBridge:
                 }
         except Exception:
             pass
-
-    def get_model_info(self) -> Dict[str, Any]:
-        """Consulta los modelos reales disponibles en el CLI de Antigravity y el estado actual."""
-        cli_available = bool(self.agy_path and self.agy_path.exists())
-        available_models = []
-        models_details = []
-
-        if AntigravityBridge._cached_available_models and AntigravityBridge._cached_models_details:
-            available_models = list(AntigravityBridge._cached_available_models)
-            models_details = list(AntigravityBridge._cached_models_details)
-        elif cli_available:
-            try:
-                run_kwargs = {
-                    "capture_output": True,
-                    "text": True,
-                    "timeout": 5,
-                    "errors": "replace",
-                }
-                if sys.platform == "win32":
-                    run_kwargs["creationflags"] = CREATE_NO_WINDOW
-
-                res = subprocess.run(
-                    [str(self.agy_path), "models"],
-                    **run_kwargs,
-                )
-                if res.returncode == 0:
-                    for line in res.stdout.splitlines():
-                        line = line.strip()
-                        if line and not line.startswith("Fetching"):
-                            parts = line.split(None, 1)
-                            if parts:
-                                m_id = parts[0]
-                                raw_title = parts[1] if len(parts) > 1 else None
-                                disp = self._format_display_name(m_id, raw_title)
-                                eff = self._infer_effort(m_id)
-                                available_models.append(m_id)
-                                models_details.append({
-                                    "id": m_id,
-                                    "display_name": disp,
-                                    "effort": eff,
-                                })
-                    if available_models:
-                        AntigravityBridge._cached_available_models = available_models
-                        AntigravityBridge._cached_models_details = models_details
-            except Exception:
-                pass
-
-        if not available_models:
-            fallback_specs = [
-                ("gemini-4-hydrogen-high", "Gemini 4 Hydrogen (High)", "high"),
-                ("gemini-4-hydrogen-medium", "Gemini 4 Hydrogen (Medium)", "medium"),
-                ("gemini-4-hydrogen-low", "Gemini 4 Hydrogen (Low)", "low"),
-                ("claude-sonnet-4-6", "Claude Sonnet 4.6 (Thinking)", "high"),
-                ("claude-opus-4-6-thinking", "Claude Opus 4.6 (Thinking)", "high"),
-                ("gpt-oss-120b-medium", "GPT-OSS 120B (Medium)", "medium"),
-            ]
-            available_models = [spec[0] for spec in fallback_specs]
-            models_details = [
-                {"id": spec[0], "display_name": spec[1], "effort": spec[2]}
-                for spec in fallback_specs
-            ]
-
-        for m_id, nombre in MODELOS_CLAUDE_CODE.items():
-            if m_id not in available_models:
-                available_models.append(m_id)
-                models_details.append({"id": m_id, "display_name": nombre, "effort": "high"})
-
-        display_name = self._format_display_name(self.model)
-
-        return {
-            "configured_model": self.model,
-            "display_name": display_name,
-            "effort": self.effort,
-            "cli_path": str(self.agy_path) if self.agy_path else None,
-            "cli_available": cli_available,
-            "available_models": available_models,
-            "models_details": models_details,
-            "last_telemetry": self.last_telemetry,
-        }
 
     def _salida_claude(self, stdout: str, json_mode: bool, effort: Optional[str] = None) -> str:
         """La salida de `claude -p --output-format json`, como la daría agy (el wrapper con `response`)."""
