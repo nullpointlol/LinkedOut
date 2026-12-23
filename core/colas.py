@@ -6,9 +6,9 @@ reciente, con email o mejor rol) pasa adelante sola mientras la otra no empezó.
 
 Solo entra lo apto para CV (`prioridades.apta_para_cv`: nada la descarta), salvo lo forzado a mano.
 - Prioritaria: lo forzado a mano, o elegible de grupo de rol a o b publicada hace DIAS_PRIORITARIA días o menos.
-  Orden: forzada → más reciente (por día) → email antes que link → grupo a antes que b.
+  Orden: forzada → más reciente (por día) → mayor afinidad → email antes que link → grupo a antes que b.
 - De fondo: lo demás apto; solo corre sin prioritarias y con la cola de fondo activa.
-  Orden: elegibles (más reciente → email) y al final cerradas o con captura incompleta.
+  Orden: elegibles (más reciente → mayor afinidad → email) y al final cerradas o con captura incompleta.
 
 La antigüedad es la de publicación: `created_at` (cuándo lo leyó el Radar) menos `fecha_rel`
 («3 h», «2 días», «1 sem») que mostraba LinkedIn en ese momento.
@@ -18,6 +18,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
+from core import afinidad
 from core.prioridades import (aviso_util, apta_para_cv, elegible_automatico, grupo_rol, memo_captura, puesto_util,
                                tiene_email)
 
@@ -128,12 +129,12 @@ def clave(post: Dict[str, Any], tier: str, ahora: Optional[datetime] = None) -> 
     dia = int(edad) if edad is not None else 10 ** 6
     if tier == PRIORITARIA:
         rol = grupo_rol(post)
-        return (0 if es_forzada(post) else 1, dia, _canal_ord(post), rol, int(post["id"]))
+        return (0 if es_forzada(post) else 1, dia, afinidad.orden(post), _canal_ord(post), rol, int(post["id"]))
     if _con_problema(post):
-        return (2, dia, _canal_ord(post), int(post["id"]))
+        return (2, dia, afinidad.orden(post), _canal_ord(post), int(post["id"]))
     if elegible_automatico(post):
-        return (0, dia, _canal_ord(post), int(post["id"]))
-    return (1, dia, _canal_ord(post), int(post["id"]))
+        return (0, dia, afinidad.orden(post), _canal_ord(post), int(post["id"]))
+    return (1, dia, afinidad.orden(post), _canal_ord(post), int(post["id"]))
 
 
 def armar_colas(posts: List[Dict[str, Any]], ahora: Optional[datetime] = None) -> Dict[str, List[Dict[str, Any]]]:

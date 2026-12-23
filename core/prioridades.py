@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 
 from core import candidato_datos
+from core.afinidad import orden
 
 MINIMO_CAPTURA = 400  # caracteres útiles combinados para tomar una captura como completa
 
@@ -138,7 +139,7 @@ def puesto_util(post: dict, *, analisis_primero: bool = False) -> str:
 
 
 def clave_analisis(post: dict) -> tuple:
-    """Día de publicación (lo más reciente primero), contacto, rol, fecha e id:
+    """Día de publicación (lo más reciente primero), afinidad, contacto, rol, fecha e id:
     compartida por motor y panel. El día es el de calendario (hora local), no una ventana de 24 h contada
     desde ahora: así dos posts del mismo día no cambian de orden según la hora en que se mira."""
     from core.colas import publicada_en  # import diferido: colas depende de este módulo
@@ -151,7 +152,7 @@ def clave_analisis(post: dict) -> tuple:
         timestamp = fecha.timestamp()
     except (TypeError, ValueError, OverflowError, OSError):
         timestamp = 0.0
-    return (dia, 0 if tiene_email(post) else 1, prioridad_rol(puesto_util(post)),
+    return (dia, orden(post), 0 if tiene_email(post) else 1, prioridad_rol(puesto_util(post)),
             -timestamp, post.get("id") or 0)
 
 

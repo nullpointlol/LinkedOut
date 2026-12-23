@@ -42,7 +42,7 @@ from core.docx_generator import compile_markdown_to_docx, generate_cv_filename
 from core.pdf_generator import compile_markdown_to_pdf, generate_cv_pdf_filename, puesto_del_cv
 from core.scraper import OfertaInexistente, scrape_job_url, filter_job_boilerplate
 from core.bridge import etapa, resumen_etapas, AntigravityBridge
-from core.veredicto import es_solo_veredicto, veredicto_lote
+from core.veredicto import afinidad_lote, es_solo_veredicto, veredicto_lote
 from core.expander import CapabilityExpanderAgent
 from core.aprendizajes import (
     aplicar_aprendizajes_a_analisis, aplicar_aprendizajes_a_requisitos, obtener_aprendizajes, registrar_aprendizaje,
@@ -2210,6 +2210,12 @@ async def _radar_veredicto(posts: List[Dict[str, Any]]) -> Dict[int, Dict[str, A
         return await veredicto_lote(posts, StrategistAgent().load_candidate_experience())
 
 
+async def _radar_afinidad(posts: List[Dict[str, Any]]) -> Dict[int, List[Dict[str, Any]]]:
+    """Requisitos clasificados de un lote de ofertas «quizás», en una llamada."""
+    with etapa("afinidad"):
+        return await afinidad_lote(posts, StrategistAgent().load_candidate_experience())
+
+
 async def _radar_analyze(post: Dict[str, Any]) -> Dict[str, Any]:
     """Análisis de la oferta del post: el mismo del Estratega de Postulaciones (requisitos con
     match/brecha, dolores de la empresa, score de afinidad), con el modelo y el nivel de
@@ -2745,7 +2751,7 @@ def _build_radar_loop() -> RadarLoop:
         broadcast=broadcast_event,
         generation_workers=GENERACIONES_EN_PARALELO,
         prepare_fn=_radar_preparar_analisis,
-        veredicto_fn=_radar_veredicto,
+        veredicto_fn=_radar_veredicto, afinidad_fn=_radar_afinidad,
     )
     # Links y avisos se leen en pestañas de la ventana de LinkedIn, no en un Edge aparte
     navegador_portales.usar_anfitrion(radar.ventana_de_lectura)

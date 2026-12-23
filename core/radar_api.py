@@ -47,7 +47,7 @@ MAX_ENTERO_SQLITE = 2**63 - 1
 IdSqlite = Annotated[int, ParametroRuta(ge=-MAX_ENTERO_SQLITE - 1, le=MAX_ENTERO_SQLITE)]
 EnteroSqlite = Annotated[int, Field(ge=-MAX_ENTERO_SQLITE - 1, le=MAX_ENTERO_SQLITE)]
 
-from core import acceso_remoto, auditoria_envio, database, descartes, prioridades, radar_store, revision_store
+from core import acceso_remoto, afinidad, auditoria_envio, database, descartes, prioridades, radar_store, revision_store
 from core.prioridades import texto_capturado
 from core.aprendizajes import _clave as clave_requisito, registrar_aprendizaje
 from core.descartes import motivos_descarte
@@ -314,6 +314,10 @@ def _recalcular_y_persistir_post(post: Dict[str, Any], *, updated_at_esperado: O
                          contacto_local=_senal_argentina(post))
 
     estado_actual = post.get("estado")
+    # Un CV ya generado no se pierde por afinidad
+    if estado_actual in ("ANALIZADA", "IGNORADA", "OFERTA") and desde_previo != "LISTO":
+        afinidad.aplicar(analisis, post)
+    cambios: Dict[str, Any] = {}
     tiene_motivos = bool((analisis.get("no_apto") or {}).get("motivos"))
     tiene_aprobado = bool(post.get("aprobado_at"))
 
@@ -332,7 +336,12 @@ def _recalcular_y_persistir_post(post: Dict[str, Any], *, updated_at_esperado: O
             nuevo_estado = estado_actual
     else:
         analisis.pop("no_apto", None)
-        if estado_actual == "IGNORADA":
+        if estado_actual == "IGNORADA" and analisis.get("solo_veredicto") and afinidad.es_quizas(post):
+            # Solo tenía la afinidad rápida: ahora le toca el análisis completo
+            medida = afinidad.calcular(reqs)
+            cambios["triage"] = {**post["triage"], "afinidad": medida["pct"], "afinidad_faltan": medida["faltan"]}
+            nuevo_estado = "OFERTA"
+        elif estado_actual == "IGNORADA":
             nuevo_estado = desde_previo if desde_previo in ("ANALIZADA", "LISTO") else "ANALIZADA"
         else:
             nuevo_estado = estado_actual
@@ -342,6 +351,7 @@ def _recalcular_y_persistir_post(post: Dict[str, Any], *, updated_at_esperado: O
         updated_at_esperado=updated_at_esperado,
         analisis=analisis,
         estado=nuevo_estado,
+        **cambios,
     )
     if not ok:
         return False
@@ -626,6 +636,8 @@ def _resumen(post: Dict[str, Any], cola: Optional[Dict[str, Any]] = None,
         "alcance": triage.get("alcance") or "",
         "pais": triage.get("pais") or "",
         "veredicto": triage.get("veredicto") or "",
+        "afinidad": afinidad.de_post(post),
+        "espera_afinidad": post.get("estado") == "OFERTA" and afinidad.pendiente(post),
         "fuente": post.get("fuente") or "busqueda",
         "canal": post.get("canal") or "",
         "destino_canal": post.get("destino_canal") or "",
@@ -705,6 +717,8 @@ def _detalle(post_id: int) -> Dict[str, Any]:
         post.update(_campos_auditoria(reporte))
     if post.get("estado") == "DESCARTADO":
         post["descarte"] = motivo_descarte(post)
+    post["afinidad"] = afinidad.de_post(post)
+    post["espera_afinidad"] = post.get("estado") == "OFERTA" and afinidad.pendiente(post)
     prioridades.decidir_requisitos(post.get("analisis"))
     return post
 
@@ -1379,12 +1393,17 @@ def build_radar_router(get_radar: Callable[[], Any]) -> APIRouter:
         # Propagación protegida a otros posts editables con la misma _clave. Corre en un hilo (no frena el portal) y
         # solo abre los posts cuyo resumen ya trae ese requisito: antes abría todos los editables (1011 en el dev,
         # de 6 a 10 s por clic con el Radar andando: «hice clic en Me descarta y no pasó nada»)
-        for dest_id in await asyncio.to_thread(_propagar_requisito, post_id, payload.nombre, payload.eliminatorio, req):
+        propagados = await asyncio.to_thread(_propagar_requisito, post_id, payload.nombre, payload.eliminatorio, req)
+        for dest_id in propagados:
             await _notificar(radar, dest_id)
 
         await _notificar(radar, post_id)
-        post_actualizado = radar_store.get_post(post_id)
-        if post_actualizado and not (post_actualizado.get("analisis") or {}).get("no_apto"):
+        post_actualizado = radar_store.get_post(post_id) or {}
+        if post_actualizado.get("estado") == "OFERTA" or any(
+                (radar_store.get_post(i) or {}).get("estado") == "OFERTA" for i in propagados):
+            await radar.wake_processing()
+        if post_actualizado and post_actualizado.get("estado") != "OFERTA" \
+                and not (post_actualizado.get("analisis") or {}).get("no_apto"):
             await radar.generar_automaticos([post_id])
         return _detalle(post_id)
 

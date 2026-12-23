@@ -18,6 +18,16 @@ _FRECUENTES = {
             "experiencia equipo años conocimientos".split()),
 }
 MIN_PALABRAS_INGLES = 8
+
+# «Entornos híbridos», «nube híbrida»: tecnología, no la modalidad de trabajo
+_HIBRIDO_TECNICO = re.compile(
+    r"\b(entornos?|ambientes?|infraestructuras?|arquitecturas?|nubes?|cloud|plataformas?)\s+hibrid\w*|"
+    r"\bhibrid\w*\s*\(?\s*(?=cloud|nube|on.?premise)")
+
+
+def sin_hibrido_tecnico(texto: str) -> str:
+    """Recibe el texto en minúsculas y sin tildes."""
+    return _HIBRIDO_TECNICO.sub(lambda m: f"{m.group(1)} mixtos" if m.group(1) else "mixto ", texto)
 MIN_PALABRAS_INGLES_SOLO = 4
 
 # Pedido explícito: «enviá tu CV en inglés», «CV (en idioma inglés)», «resume in English», «English CV»

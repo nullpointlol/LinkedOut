@@ -73,6 +73,10 @@ def vincular_cv(post_id, formato="completo"):
     return postulacion_id
 
 
+# Campos que calcula la API, no son columnas
+CALCULADOS = {"afinidad": None, "espera_afinidad": False}
+
+
 def snapshot(ids):
     """Todas las columnas del post y de su postulación, no solo estado/aprobación."""
     filas = {}
@@ -93,7 +97,7 @@ def verificar_get(client, ids, manuales=()):
         detalle = client.get(f"/api/radar/posts/{post_id}")
         assert detalle.status_code == 200
         post, postulacion = snapshot([post_id])[post_id]
-        assert detalle.json() == {**post, "postulacion": postulacion}
+        assert detalle.json() == {**post, "postulacion": postulacion, **CALCULADOS}
     if manuales:
         manual = client.get("/api/radar/posts", params={"fuente": "manual"})
         assert manual.status_code == 200
@@ -125,7 +129,7 @@ def test_invariante_regenerate_individual_y_get(client, radar, estado, cv, forma
     postulacion = database.get_postulacion(pid)
     assert postulacion["status"] == ("PENDING" if cv else "READY")
     assert postulacion["formato_cv"] == formato
-    assert respuesta.json() == {**post, "postulacion": None if cv else postulacion}
+    assert respuesta.json() == {**post, "postulacion": None if cv else postulacion, **CALCULADOS}
     assert snapshot([manual]) == antes
     radar.notify_post.assert_awaited_once_with(post_id)
     radar.wake_generation.assert_awaited_once()

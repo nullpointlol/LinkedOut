@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from core.paths import DATA_DIR
-from core.idioma import seccion_canonica
+from core.idioma import seccion_canonica, sin_hibrido_tecnico
 
 RUTA_CONOCIMIENTOS_AUSENTES = DATA_DIR / "candidato" / "conocimientos_ausentes.json"
 
@@ -59,7 +59,7 @@ _RE_REQUISITO_LOGISTICO = re.compile(
 
 def es_requisito_logistico(nombre: str) -> bool:
     """«Residencia en CABA o Primer Cordón», «Jornada completa», «Modalidad híbrida»…"""
-    return bool(_RE_REQUISITO_LOGISTICO.search(nombre or ""))
+    return bool(_RE_REQUISITO_LOGISTICO.search(sin_hibrido_tecnico(_sin_tildes(nombre))))
 
 
 def _sin_tildes(texto: str) -> str:

@@ -62,7 +62,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Set, Tuple
 
-from core import colas, descartes, progreso, radar_store
+from core import afinidad, colas, descartes, progreso, radar_store
 from core.bridge import CUOTA, es_saturacion_agy
 from core.image_reader import leer_imagenes, necesita_lectura
 from core.linkedin_parser import (
@@ -79,7 +79,7 @@ from core.prioridades import (
     aviso_util, captura_suficiente, carril_agy, clave_analisis, elegible_automatico, grupo_rol, prioridad_rol,
     puesto_util, tiene_email, texto_capturado,
 )
-from core.veredicto import MAX_LOTE as LOTE_VEREDICTO, analisis_de_veredicto
+from core.veredicto import MAX_LOTE as LOTE_VEREDICTO, MAX_LOTE_AFINIDAD, analisis_de_veredicto
 from core.triage import ALCANCE_DESCONOCIDO, ALCANCE_EXTERIOR, MAX_LOTE, _senal_argentina, prefiltro_exterior
 from core.paths import DATA_DIR, MARCA_SESION, sesion_marcada
 
@@ -183,10 +183,12 @@ MAX_INTENTOS_ANALISIS = 3
 CONCURRENCIA_PROCESO = 1
 
 def _va_al_analisis_completo(post: Dict[str, Any]) -> bool:
-    """Lo priorizado, lo cargado a mano y el veredicto «si» o «quizas» se analizan enteros; el resto espera su veredicto."""
+    """Lo que eligió el usuario, el «si» y el «quizas» con afinidad suficiente; el resto espera su filtro."""
     triage = post.get("triage") if isinstance(post.get("triage"), dict) else {}
+    if triage.get("veredicto") == "quizas":
+        return not afinidad.pendiente(post)
     return (bool(post.get("prioridad")) or post.get("fuente") == radar_store.FUENTE_MANUAL
-            or triage.get("veredicto") in ("si", "quizas"))
+            or triage.get("veredicto") == "si")
 
 
 async def escribir_post_con_espera(post_id: int, **cambios: Any) -> bool:
@@ -367,6 +369,7 @@ class RadarLoop:
         perfil_secundario: Optional[Path] = None,
         portales_fn: Optional[Callable[[str, str, ReglaPortal], Awaitable[List[Dict[str, Any]]]]] = None,
         veredicto_fn: Optional[Callable[[List[Dict[str, Any]]], Awaitable[Dict[int, Dict[str, Any]]]]] = None,
+        afinidad_fn: Optional[Callable[[List[Dict[str, Any]]], Awaitable[Dict[int, List[Dict[str, Any]]]]]] = None,
     ):
         if type(generation_workers) is not int or generation_workers not in (1, 2):
             raise ValueError("generation_workers debe ser 1 o 2")
@@ -402,6 +405,7 @@ class RadarLoop:
         self._prepare_fn = prepare_fn
         # Veredicto en lote antes del análisis completo; sin él, cada oferta se analiza entera
         self._veredicto_fn = veredicto_fn
+        self._afinidad_fn = afinidad_fn
         # Portales: la consulta a un portal (core/portales.buscar); en los tests, respuestas grabadas
         self._portales_fn = portales_fn if portales_fn is not None else portales.buscar
         self._lecturas_fallidas: Set[int] = set()
@@ -1686,6 +1690,8 @@ class RadarLoop:
                 await self._clasificar(posts)
             elif tipo == "veredicto":
                 await self._dar_veredicto(posts)
+            elif tipo == "afinidad":
+                await self._dar_afinidad(posts)
             else:
                 await self._analizar(posts[0])
 
@@ -1694,7 +1700,7 @@ class RadarLoop:
         perfil (las que ya no están en el archivo, al final); en cada nivel clasificar `NUEVO` antes de analizar
         `OFERTA`, ordenando por email, rol y fecha descendente.
         Con `todo=False` (radar detenido) cuenta lo priorizado y los manuales.
-        Con `clasificacion_pausada` no clasifica ni da veredicto; con `analisis_pausado` no analiza entero.
+        Con `clasificacion_pausada` no clasifica, no da veredicto ni mide afinidad; con `analisis_pausado` no analiza entero.
         Con los dos no toma nada: la cosecha sigue guardando posts `NUEVO`."""
         estado = radar_store.get_radar_state()
         sin_filtro, sin_analisis = bool(estado.get("clasificacion_pausada")), bool(estado.get("analisis_pausado"))
@@ -1740,7 +1746,11 @@ class RadarLoop:
                 completos = [p for p in pendientes if _va_al_analisis_completo(p)]
                 if completos and not sin_analisis:
                     return "analizar", completos[:1]
-                sin_veredicto = [p for p in pendientes if not _va_al_analisis_completo(p)]
+                en_filtro = [p for p in pendientes if not _va_al_analisis_completo(p)]
+                sin_afinidad = [p for p in en_filtro if afinidad.es_quizas(p)]
+                if sin_afinidad and not sin_filtro and self._afinidad_fn is not None:
+                    return "afinidad", sin_afinidad[:MAX_LOTE_AFINIDAD]
+                sin_veredicto = [p for p in en_filtro if not afinidad.es_quizas(p)]
                 if sin_veredicto and not sin_filtro:
                     return "veredicto", sin_veredicto[:LOTE_VEREDICTO]
             elif pendientes and not sin_analisis:
@@ -1910,8 +1920,8 @@ class RadarLoop:
             self._proc_event.set()
         await self._emitir_post(post_id)
 
-    async def _dar_veredicto(self, lote: List[Dict[str, Any]]) -> None:
-        """Una llamada por lote: «si» y «quizas» pasan al análisis completo; «no», ignorada; «revisar», a vos."""
+    async def _preparar_lote(self, lote: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Los del lote que siguen en `OFERTA`, con el aviso leído; una captura incompleta queda en `ERROR`."""
         preparados = []
         for post in lote:
             if not self._sigue_en(post["id"], "OFERTA"):
@@ -1925,6 +1935,11 @@ class RadarLoop:
                 await self._emitir_post(post["id"])
                 continue
             preparados.append(preparado)
+        return preparados
+
+    async def _dar_veredicto(self, lote: List[Dict[str, Any]]) -> None:
+        """Una llamada por lote: «si» va al análisis completo; «quizas», a afinidad; «no», ignorada; «revisar», a vos."""
+        preparados = await self._preparar_lote(lote)
         if not preparados:
             return
         try:
@@ -1975,6 +1990,59 @@ class RadarLoop:
                                                intentos=0, error=None)
             except sqlite3.OperationalError as e:
                 logger.warning(f"[Radar] No se guardó el veredicto del post {post_id}: {e}")
+                continue
+            await self._emitir_post(post_id)
+        await self._emitir_estado()
+
+    async def _dar_afinidad(self, lote: List[Dict[str, Any]]) -> None:
+        """Una llamada por lote de «quizas»: con la afinidad mínima va al análisis completo; con menos, ignorada;
+        sin requisitos suficientes o tras 3 fallos, a vos."""
+        preparados = await self._preparar_lote(lote)
+        if not preparados:
+            return
+        requisitos: Dict[int, List[Dict[str, Any]]] = {}
+        falla: Optional[Exception] = None
+        try:
+            requisitos = await self._afinidad_fn(preparados)
+        except Exception as e:
+            falla = e
+            logger.warning(f"[Radar] Falló la afinidad de un lote de {len(preparados)}: {e}")
+            _ticket("afinidad_fallida", f"Falló la afinidad de {len(preparados)} ofertas: {e}", excepcion=e,
+                    datos={"post_ids": [p["id"] for p in preparados]})
+        for post in preparados:
+            post_id = post["id"]
+            actual = radar_store.get_post(post_id)
+            if actual is None or actual["estado"] != "OFERTA":
+                continue
+            triage = dict(actual.get("triage") or {})
+            if falla is not None:
+                intentos = int(actual.get("intentos") or 0) + 1
+                if intentos < MAX_INTENTOS_ANALISIS:
+                    radar_store.update_post(post_id, intentos=intentos, error=f"Falló la afinidad: {falla}")
+                    continue
+                pct, motivo, reqs = None, "No se pudo medir la afinidad", []
+            else:
+                reqs = requisitos[post_id]
+                medida = afinidad.calcular(reqs)
+                pct, motivo = medida["pct"], "El aviso no trae requisitos suficientes para medir la afinidad"
+                triage.update(afinidad=pct, afinidad_faltan=medida["faltan"])
+            if afinidad.alcanza(pct) or afinidad.exenta(actual):
+                radar_store.update_post(post_id, triage=triage, intentos=0, error=None)
+                self._proc_event.set()
+                continue
+            analisis = analisis_de_veredicto({"v": "quizas", "motivo": triage.get("motivo_veredicto") or ""}, triage)
+            if reqs:
+                analisis["requisitos"] = reqs
+            if pct is None:
+                estado, analisis["motivo_veredicto"] = "REVISAR", motivo
+            else:
+                estado = "IGNORADA"
+                analisis["no_apto"] = {"motivos": [afinidad.motivo(pct, medida["faltan"])], "desde": "ANALIZADA"}
+            try:
+                await escribir_post_con_espera(post_id, triage=triage, analisis=analisis, estado=estado, prioridad=0,
+                                               intentos=0, error=None)
+            except sqlite3.OperationalError as e:
+                logger.warning(f"[Radar] No se guardó la afinidad del post {post_id}: {e}")
                 continue
             await self._emitir_post(post_id)
         await self._emitir_estado()
@@ -2049,12 +2117,19 @@ class RadarLoop:
             manual=preparado.get("fuente") == radar_store.FUENTE_MANUAL, contacto_local=_senal_argentina(preparado))
         estado = "ANALIZADA"
         actual = radar_store.get_post(post_id)
+        afinidad.aplicar(analisis, actual)
+        triage = dict(actual.get("triage") or {})
+        if actual.get("prioridad"):
+            triage["afinidad_exenta"] = True  # `prioridad` vuelve a 0 al guardar
+        elif afinidad.es_quizas(actual) and not afinidad.exenta(actual) \
+                and afinidad.calcular(analisis.get("requisitos"))["pct"] is None:
+            estado = "REVISAR"
         if (analisis.get("no_apto") or {}).get("motivos") and not actual.get("aprobado_at") and not actual.get("prioridad"):
             analisis["no_apto"]["desde"] = "ANALIZADA"
             estado = "IGNORADA"
         try:
             await escribir_post_con_espera(
-                post_id, analisis=analisis, estado=estado, prioridad=0, intentos=0, error=None,
+                post_id, triage=triage, analisis=analisis, estado=estado, prioridad=0, intentos=0, error=None,
             )
         except sqlite3.OperationalError as e:
             await self._devolver_a_oferta_sin_guardar(post_id, e)

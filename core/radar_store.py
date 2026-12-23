@@ -11,6 +11,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 from uuid import uuid4
 
 from core import database
+from core.afinidad import AFINIDAD_MIN
 from core.linkedin_parser import extract_emails, extract_links, extract_whatsapp
 
 # Contadores diarios válidos y su valor inicial
@@ -108,7 +109,6 @@ _STATE_MIGRATION_COLUMNS = (
     ("ronda_leidas", "TEXT DEFAULT '[]'"),
 )
 
-BACKLOG_AFINIDAD_MIN = 70
 BACKLOG_DIAS = 21
 
 # Compartido por la lectura y la toma: una oferta que cambió mientras esperaba ya no se toma.
@@ -1024,13 +1024,13 @@ def resumen_cola(db_path: Optional[Path] = None, radar: Any = None) -> Dict[str,
             "ORDER BY COALESCE(gen_prioridad, 0) DESC, id"
         ).fetchall()
         quedan = conn.execute(f"SELECT COUNT(*) FROM linkedin_posts WHERE {_BACKLOG_ELEGIBLE}").fetchone()[0]
-        # Las que esperan el análisis completo: las del primer filtro con «sí» o «quizás», lo priorizado y lo manual
+        # Las que esperan el análisis completo: las del primer filtro con «sí» o «quizás» con afinidad, lo priorizado y lo manual
         preseleccionadas = conn.execute(
             "SELECT COUNT(*) FROM linkedin_posts WHERE estado = 'ANALIZANDO' OR (estado = 'OFERTA' AND ("
-            "json_extract(triage, '$.veredicto') IN ('si', 'quizas') OR COALESCE(prioridad, 0) > 0 OR fuente = ?))",
+            f"{_VEREDICTO_LISTO} IN ('si', 'quizas') OR COALESCE(prioridad, 0) > 0 OR fuente = ?))",
             (FUENTE_MANUAL,)).fetchone()[0]
         desglose_filas = conn.execute(
-            "SELECT estado, COALESCE(fuente, 'busqueda'), json_extract(triage, '$.veredicto'), COUNT(*) FROM linkedin_posts "
+            f"SELECT estado, COALESCE(fuente, 'busqueda'), {_VEREDICTO_LISTO}, COUNT(*) FROM linkedin_posts "
             "WHERE estado IN ('NUEVO', 'OFERTA', 'ANALIZANDO') GROUP BY 1, 2, 3").fetchall()
         telemetrias = [r[0] for r in conn.execute(
             "SELECT telemetry FROM postulaciones WHERE telemetry LIKE '%total_s%' ORDER BY id DESC LIMIT 20"
@@ -1097,6 +1097,13 @@ def resumen_cola(db_path: Optional[Path] = None, radar: Any = None) -> Dict[str,
         "eta_s": eta_s,
         "backlog": {"activo": get_radar_state(db_path).get("backlog_activo", False), "quedan": quedan},
     }
+
+
+# Un «quizás» sin la afinidad mínima todavía espera el filtro
+_VEREDICTO_LISTO = (
+    "CASE WHEN estado = 'OFERTA' AND json_extract(triage, '$.veredicto') = 'quizas' "
+    f"AND COALESCE(json_extract(triage, '$.afinidad'), 0) < {AFINIDAD_MIN} THEN NULL "
+    "ELSE json_extract(triage, '$.veredicto') END")
 
 
 def _desglose_cola(filas: List[Any]) -> Dict[str, Dict[str, Any]]:

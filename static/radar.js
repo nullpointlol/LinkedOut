@@ -183,17 +183,17 @@
   }
 
   /** Chip de filtro → ¿se muestra este post? (ENVIANDO se agrupa con Enviados). RELEVANTES (default)
-   *  son las ofertas: todo menos lo sin clasificar (NUEVO) y lo descartado; PENDIENTES, sin primer filtro;
+   *  son las ofertas: todo menos lo sin clasificar (NUEVO) y lo descartado; PENDIENTES, sin primer filtro o sin afinidad;
    *  PRESELECCION, con «sí» o «quizás» esperando el análisis completo; ANALIZADA, apta y esperando su CV. */
   function coincideFiltro(post, filtro) {
     const e = post.estado;
-    const preseleccionada = (e === 'OFERTA' && !!post.veredicto) || e === 'ANALIZANDO' || (e === 'ANALIZADA' && !!post.solo_veredicto);
+    const preseleccionada = (e === 'OFERTA' && !!post.veredicto && !post.espera_afinidad) || e === 'ANALIZANDO' || (e === 'ANALIZADA' && !!post.solo_veredicto);
     if (e === 'IGNORADA') return filtro === 'IGNORADA' || (filtro === 'NO_APTO' && motivosNoApto(post).length > 0);
     switch (filtro) {
       case 'NO_APTO': return motivosNoApto(post).length > 0;
       case 'TODOS': return true;
       case 'RELEVANTES': return e !== 'NUEVO' && e !== 'DESCARTADO';
-      case 'PENDIENTES': return e === 'NUEVO' || (e === 'OFERTA' && !post.veredicto);
+      case 'PENDIENTES': return e === 'NUEVO' || (e === 'OFERTA' && (!post.veredicto || !!post.espera_afinidad));
       case 'PRESELECCION': return preseleccionada;
       case 'ANALIZADA': return e === 'ANALIZADA' && !preseleccionada;
       case 'ENVIADO': return e === 'ENVIADO' || e === 'ENVIANDO';
@@ -242,6 +242,7 @@
       };
     }
     if (estado === 'LISTO' && post.aprobado_at) return { ...POR_ENVIAR };
+    if (estado === 'OFERTA' && post.espera_afinidad) return { texto: 'Quizás', sub: 'espera la afinidad' };
     if ((estado === 'OFERTA' && post.veredicto) || (estado === 'ANALIZADA' && post.solo_veredicto)) {
       return { texto: 'Preseleccionada', sub: 'espera el análisis completo' };
     }
@@ -2279,12 +2280,14 @@
     return d;
   }
 
-  /** Texto chico y explicación (title) del desglose; null si no hay requisitos. `mayormenteAprendido`: más de la mitad. */
-  function resumenAfinidad(requisitos) {
+  /** Texto chico y explicación (title) del desglose, con el % del servidor si lo hay; null sin ninguno de los dos.
+   *  `mayormenteAprendido`: más de la mitad. */
+  function resumenAfinidad(requisitos, pct) {
     const d = desgloseAfinidad(requisitos);
-    if (!d.total) return null;
+    const numero = Number.isFinite(pct) ? `${pct} %` : '';
+    if (!d.total) return numero ? { texto: `${numero} de afinidad`, titulo: 'Afinidad con tu perfil', mayormenteAprendido: false } : null;
     const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
-    const partes = [];
+    const partes = numero ? [numero] : [];
     if (d.cumple) partes.push(`${d.cumple} ✓`);
     if (d.transferible) partes.push(plural(d.transferible, 'transferible', 'transferibles'));
     if (d.aprendido) partes.push(plural(d.aprendido, 'aprendido', 'aprendidos'));
@@ -2296,7 +2299,7 @@
     return { texto: partes.join(' · '), titulo, mayormenteAprendido: d.aprendido * 2 > d.total };
   }
 
-  /** Línea chica bajo el match: «6 ✓ · 27 aprendidos · 0 brecha» (solo números y textos fijos). */
+  /** Línea chica bajo el match: «43 % · 6 ✓ · 27 aprendidos · 0 faltan» (solo números y textos fijos). */
   function htmlAfinidad(a) {
     const leyenda = a.mayormenteAprendido
       ? ' · <span class="oferta-aviso">mayormente por aprendizajes</span>' : '';
@@ -2375,7 +2378,7 @@
       acc.postularIgual ? botonCard('postular-igual', 'file-text', 'Postular igual', 'btn-borde-warn') : '',
       puedePostularIgual(p) ? botonCard('descartar', 'x', 'Descartar', 'btn-danger') : '',
     ].join('');
-    const afinidad = resumenAfinidad(requisitosPost(p));
+    const afinidad = resumenAfinidad(requisitosPost(p), p.afinidad);
     // Con sello «No apto» el título va entero (cada palabra cuenta); si no, en una línea
     const claseTitulo = motivosNoApto(p).length ? 'titulo-entero' : 'titulo-linea';
     el.innerHTML = `
@@ -2814,7 +2817,7 @@
   };
 
   /** Análisis del Estratega (el mismo de Postulaciones): score, dolores y requisitos con su estado. */
-  function htmlAnalisis(a) {
+  function htmlAnalisis(a, pct) {
     if (!a || typeof a !== 'object') return '';
     const partes = [];
     if (a.oferta_cerrada) {
@@ -2827,7 +2830,7 @@
     }
     const reqs = Array.isArray(a.requisitos) ? a.requisitos.filter((r) => r && typeof r === 'object') : [];
     if (reqs.length) {
-      const afinidad = resumenAfinidad(reqs);
+      const afinidad = resumenAfinidad(reqs, pct);
       partes.push('<div class="det-req-cab"><h4 class="sub-det">Requisitos</h4>' +
         '<span class="det-meta">tocá el estado para cambiarlo</span></div>' +
         (afinidad ? htmlAfinidad(afinidad) : '') +
@@ -3026,7 +3029,7 @@
     if (p.estado === 'GENERANDO') {
       partes.push(bloque('Generando el CV', `<div id="radarProgresoDetalle">${htmlProgreso(p, true)}</div>`, 'info'));
     }
-    const analisis = htmlAnalisis(p.analisis);
+    const analisis = htmlAnalisis(p.analisis, p.afinidad);
     if (analisis) partes.push(bloque('Análisis', analisis, 'ok'));
     if (t.motivo_descarte === 'manual') {
       partes.push(bloque('Descartado', 'Descartado manualmente. Podés analizarlo o generar el CV igual.'));
@@ -3094,7 +3097,8 @@
       case 'REVISAR': return 'Sin datos para decidir' + (p.motivo_veredicto ? ': ' + p.motivo_veredicto : '') +
         '. Tocá «Analizar ahora» o descartala.';
       case 'NUEVO': return 'Sin clasificar.';
-      case 'OFERTA': return p.veredicto ? 'Preseleccionada: espera el análisis completo.' : 'Sin clasificar.';
+      case 'OFERTA': if (p.espera_afinidad) return 'Quizás: espera la afinidad con tu perfil.';
+        return p.veredicto ? 'Preseleccionada: espera el análisis completo.' : 'Sin clasificar.';
       case 'ANALIZANDO': return 'Analizando…';
       case 'ANALIZADA': return '';
       case 'ERROR': return p.postulacion_id ? 'Falló la generación o el envío.' : 'Falló el análisis.';

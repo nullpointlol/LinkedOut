@@ -15,7 +15,7 @@ import re
 import unicodedata
 from datetime import date
 
-from core.idioma import escrita_en_ingles
+from core.idioma import escrita_en_ingles, sin_hibrido_tecnico
 from core.paths import DATA_DIR
 
 logger = logging.getLogger(__name__)
@@ -24,18 +24,12 @@ _PERMISOS = ("viajes_frecuentes_o_interior", "reubicacion", "rubro_o_funcion_exi
              "ingles_avanzado_exigido")
 
 
-# «Entornos híbridos», «nube híbrida»: tecnología, no la modalidad de trabajo
-_HIBRIDO_TECNICO = re.compile(
-    r"\b(entornos?|ambientes?|infraestructuras?|arquitecturas?|nubes?|cloud|plataformas?)\s+hibrid\w*|"
-    r"\bhibrid\w*\s*\(?\s*(?=cloud|nube|on.?premise)")
-
-
 def _normalizar(texto):
     # Separar CamelCase antes de pasar a minúsculas (p. ej. #EntreRíos).
     texto = re.sub(r"(?<=[a-záéíóúñ])(?=[A-ZÁÉÍÓÚÑ])", " ", texto).replace("#", "")
     texto = " ".join("".join(c for c in unicodedata.normalize("NFD", texto.lower())
                              if unicodedata.category(c) != "Mn").split())
-    return _HIBRIDO_TECNICO.sub(lambda m: f"{m.group(1)} mixtos" if m.group(1) else "mixto ", texto)
+    return sin_hibrido_tecnico(texto)
 
 
 def _validas(restricciones):

@@ -1319,6 +1319,28 @@ console.log(JSON.stringify({ mixto, uno, mitad, solo }));
 
 
 @requiere_node
+def test_el_porcentaje_encabeza_el_resumen_de_afinidad():
+    out = _node(NODE_DOM_FALSO + """
+global.document.createElement = () => ({ dataset: {}, setAttribute() {}, innerHTML: '' });
+const reqs = [{ estado: 'MATCH_DIRECTO' }, { estado: 'BRECHA_REAL' }];
+console.log(JSON.stringify({ con: T.resumenAfinidad(reqs, 43).texto, solo: T.resumenAfinidad([], 43).texto, nada: T.resumenAfinidad([], null),
+    card: T.crearCard({ id: 1, estado: 'ANALIZADA', autor: 'Ana', requisitos_estado: reqs, afinidad: 43 }).innerHTML }));
+""")
+    assert out["con"] == "43 % · 1 ✓ · 1 falta" and out["solo"] == "43 % de afinidad" and out["nada"] is None
+    assert "43 % · 1 ✓ · 1 falta" in out["card"]
+
+
+@requiere_node
+def test_quizas_sin_afinidad_queda_en_pendientes_y_no_en_preseleccion():
+    out = _node("""
+const p = (espera) => ({ id: 1, estado: 'OFERTA', veredicto: 'quizas', espera_afinidad: espera });
+const f = (x) => ['PENDIENTES', 'PRESELECCION'].map((n) => !!U.coincideFiltro(x, n));
+console.log(JSON.stringify({ espera: f(p(true)), lista: f(p(false)) }));
+""")
+    assert out == {"espera": [True, False], "lista": [False, True]}
+
+
+@requiere_node
 def test_card_muestra_el_desglose_y_avisa_si_es_mayormente_aprendido():
     out = _node(NODE_DOM_FALSO + """
 global.document.createElement = () => ({ dataset: {}, setAttribute() {}, innerHTML: '' });
