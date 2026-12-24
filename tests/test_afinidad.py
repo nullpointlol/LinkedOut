@@ -275,3 +275,12 @@ def test_descartar_por_un_requisito_convive_con_la_afinidad(entorno):  # noqa: F
         assert marcar(client, pid, "Manejo de Kubernetes", valor).status_code == 200
         categorias = [m["categoria"] for m in radar_store.get_post(pid)["analisis"]["no_apto"]["motivos"]]
         assert categorias.count("AFINIDAD") == 1 and len(categorias) == (2 if valor else 1), json.dumps(categorias)
+
+
+def test_la_lista_muestra_el_mismo_porcentaje_que_el_detalle(entorno):  # noqa: F811
+    client, _ = entorno
+    medida = quizas(1, "ANALIZADA", analisis={"requisitos": reqs(3, 1)})
+    rapida = quizas(2, triage={"afinidad": 40})
+    lista = {p["id"]: p["afinidad"] for p in client.get("/api/radar/posts").json()}
+    for pid, pct in ((medida, 75), (rapida, 40)):
+        assert lista[pid] == client.get(f"/api/radar/posts/{pid}").json()["afinidad"] == pct

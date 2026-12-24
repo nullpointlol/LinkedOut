@@ -579,6 +579,7 @@ def _analisis_lista(analisis: Dict[str, Any]) -> Dict[str, Any]:
         ],
         "oferta_cerrada": bool(analisis.get("oferta_cerrada")),
         "solo_veredicto": bool(analisis.get("solo_veredicto")),
+        "afinidad": afinidad.calcular(analisis.get("requisitos"))["pct"],
     }
 
 
@@ -636,7 +637,7 @@ def _resumen(post: Dict[str, Any], cola: Optional[Dict[str, Any]] = None,
         "alcance": triage.get("alcance") or "",
         "pais": triage.get("pais") or "",
         "veredicto": triage.get("veredicto") or "",
-        "afinidad": afinidad.de_post(post),
+        "afinidad": triage.get("afinidad") if analisis["afinidad"] is None else analisis["afinidad"],
         "espera_afinidad": post.get("estado") == "OFERTA" and afinidad.pendiente(post),
         "fuente": post.get("fuente") or "busqueda",
         "canal": post.get("canal") or "",
